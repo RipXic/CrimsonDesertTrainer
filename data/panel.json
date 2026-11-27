@@ -1,0 +1,1493 @@
+{
+  "title": "CRIMSON DESERT TRAINER",
+  "tabs": [
+    {
+      "name": "Home",
+      "sections": []
+    },
+    {
+      "name": "Favorites",
+      "sections": []
+    },
+    {
+      "name": "Player",
+      "sections": [
+        {
+          "name": "Survival",
+          "items": [
+            {
+              "id": "god",
+              "label": "God mode",
+              "type": "toggle",
+              "desc": "You never lose health. Bosses keep their own immortality phases intact.",
+              "action": {
+                "kind": "state",
+                "field": "godMode"
+              }
+            },
+            {
+              "id": "stamina",
+              "label": "Infinite stamina",
+              "type": "toggle",
+              "desc": "Stamina refills to full every frame - sprinting, climbing, gliding.",
+              "action": {
+                "kind": "state",
+                "field": "infStamina"
+              }
+            },
+            {
+              "id": "spirit",
+              "label": "Infinite spirit",
+              "type": "toggle",
+              "desc": "Spirit stays full.",
+              "action": {
+                "kind": "state",
+                "field": "infSpirit"
+              }
+            },
+            {
+              "id": "mount_stamina",
+              "label": "Infinite mount stamina",
+              "type": "toggle",
+              "desc": "Horses, mounts and dragons never tire.",
+              "action": {
+                "kind": "state",
+                "field": "infMountStamina"
+              }
+            },
+            {
+              "id": "no_fall",
+              "label": "No fall damage",
+              "type": "toggle",
+              "desc": "Falls from any height are harmless.",
+              "action": {
+                "kind": "state",
+                "field": "noFallDamage"
+              }
+            },
+            {
+              "id": "durability",
+              "label": "Infinite durability",
+              "type": "toggle",
+              "desc": "Equipped weapons, shields and armor never wear down. Waits while the game commits a transaction.",
+              "action": {
+                "kind": "state",
+                "field": "infDurability"
+              }
+            },
+            {
+              "id": "hp_regen",
+              "label": "Health regen",
+              "type": "toggle",
+              "desc": "Your health refills by itself. Never revives you. Works with or without god mode.",
+              "action": {
+                "kind": "feature",
+                "name": "hp_regen"
+              }
+            },
+            {
+              "id": "hp_regen_pct",
+              "label": "Regen speed (% of max HP per second)",
+              "type": "int",
+              "min": 1,
+              "max": 50,
+              "default": 2,
+              "desc": "2 = full health in about 50 s. 20 = about 5 s.",
+              "action": {
+                "kind": "native",
+                "fn": "player.regen_rate",
+                "args": {
+                  "pct": "{v}"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "World standing",
+          "items": [
+            {
+              "id": "no_bounty",
+              "label": "No bounty",
+              "type": "toggle",
+              "desc": "Crimes add no fines and guards stay calm (session only, never written to the save).",
+              "action": {
+                "kind": "state",
+                "field": "noBounty"
+              }
+            },
+            {
+              "id": "trust",
+              "label": "Trust multiplier",
+              "type": "toggle",
+              "desc": "Gifts and feeding raise trust faster. Each gain is capped at a size the game's validator accepts.",
+              "action": {
+                "kind": "state",
+                "field": "trustMult"
+              }
+            },
+            {
+              "id": "trust_val",
+              "label": "Trust gain",
+              "type": "float",
+              "min": 1,
+              "max": 25,
+              "step": 0.5,
+              "default": 3,
+              "action": {
+                "kind": "state",
+                "field": "trustMultVal"
+              }
+            },
+            {
+              "id": "trust_max_all",
+              "label": "Max trust (everyone you've met)",
+              "type": "button",
+              "desc": "Sets trust to max for every NPC, pet and mount you already have a relationship with. People you've never met have no trust record yet.",
+              "action": {
+                "kind": "native",
+                "fn": "trust.max_all",
+                "args": {}
+              }
+            }
+          ]
+        },
+        {
+          "name": "Convenience",
+          "items": [
+            {
+              "id": "no_item_cooldown",
+              "label": "No item cooldowns",
+              "type": "toggle",
+              "desc": "Gear with a use timer (Great Thief's Gloves 30 min, Shadow Gloves 10 min, Seal of Greed 2 h, Saint's Necklace, Kuku boots...) is ready again after 1 second. Off puts the original timers back.",
+              "action": {
+                "kind": "feature",
+                "name": "no_item_cooldown"
+              }
+            },
+            {
+              "id": "no_guard_tackle",
+              "label": "No guard tackle",
+              "type": "toggle",
+              "desc": "Guards and factions don't treat anything you do as a crime, so they won't chase or tackle you. If something still grabs you: F8 or LB + D-pad Up to break free.",
+              "action": {
+                "kind": "feature",
+                "name": "no_guard_tackle"
+              }
+            },
+            {
+              "id": "break_free",
+              "label": "Break free now",
+              "type": "button",
+              "desc": "Lifts you 1.5 m out of a tackle or grab.",
+              "action": {
+                "kind": "native",
+                "fn": "player.break_free"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Movement",
+      "sections": [
+        {
+          "name": "Movement",
+          "items": [
+            {
+              "id": "super_run",
+              "label": "Super run",
+              "type": "toggle",
+              "desc": "Your character runs faster (only the one you control, only on foot). Your horse is not affected - use Mount speed.",
+              "action": {
+                "kind": "state",
+                "field": "superRun"
+              }
+            },
+            {
+              "id": "super_run_mult",
+              "label": "Run speed",
+              "type": "float",
+              "min": 1,
+              "max": 10,
+              "step": 0.1,
+              "default": 2,
+              "action": {
+                "kind": "state",
+                "field": "superRunMult"
+              }
+            },
+            {
+              "id": "run_sprint_only",
+              "label": "Super run only while running",
+              "type": "toggle",
+              "desc": "Walking stays normal speed (no sliding into people); running and sprinting get the boost.",
+              "action": {
+                "kind": "state",
+                "field": "runSprintOnly"
+              }
+            },
+            {
+              "id": "run_sprint_min",
+              "label": "Sprint cutoff (speed)",
+              "type": "float",
+              "min": 3,
+              "max": 25,
+              "default": 6,
+              "desc": "Speeds above this get the boost. 6 = running and sprinting boosted, walking normal. 15 = only full sprint.",
+              "action": {
+                "kind": "state",
+                "field": "runSprintMin"
+              }
+            },
+            {
+              "id": "mount_speed",
+              "label": "Horse / mount speed",
+              "type": "toggle",
+              "desc": "Only your own horse / mount gets this boost (ridden or following). Super run never affects it.",
+              "action": {
+                "kind": "state",
+                "field": "mountSpeed"
+              }
+            },
+            {
+              "id": "mount_speed_mult",
+              "label": "Mount speed",
+              "type": "float",
+              "min": 1,
+              "max": 4,
+              "default": 2,
+              "desc": "1 = normal horse speed.",
+              "action": {
+                "kind": "state",
+                "field": "mountSpeedMult"
+              }
+            },
+            {
+              "id": "super_run_legacy",
+              "label": "Super run: legacy (all movement)",
+              "type": "toggle",
+              "desc": "Old method: speeds up whatever you control, including your horse while riding. Off = Super run only on your character, Mount speed only on your mount.",
+              "action": {
+                "kind": "state",
+                "field": "superRunLegacy"
+              }
+            },
+            {
+              "id": "super_jump",
+              "label": "Super jump",
+              "type": "toggle",
+              "desc": "Multiplies upward velocity - jumps and launches go higher.",
+              "action": {
+                "kind": "state",
+                "field": "superJump"
+              }
+            },
+            {
+              "id": "super_jump_mult",
+              "label": "Jump height",
+              "type": "float",
+              "min": 1,
+              "max": 10,
+              "step": 0.1,
+              "default": 2,
+              "action": {
+                "kind": "state",
+                "field": "superJumpMult"
+              }
+            },
+            {
+              "id": "free_flight",
+              "label": "Free flight",
+              "type": "toggle",
+              "desc": "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).",
+              "action": {
+                "kind": "state",
+                "field": "freeFlight"
+              }
+            },
+            {
+              "id": "flight_speed",
+              "label": "Flight speed",
+              "type": "float",
+              "min": 1,
+              "max": 40,
+              "step": 0.5,
+              "default": 8,
+              "action": {
+                "kind": "state",
+                "field": "flightSpeed"
+              }
+            },
+            {
+              "id": "true_flight",
+              "label": "True flight (press F or LB + A in the air)",
+              "type": "toggle",
+              "desc": "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.",
+              "action": {
+                "kind": "state",
+                "field": "trueFlight"
+              }
+            },
+            {
+              "id": "glide_fly",
+              "label": "Glide flight",
+              "type": "toggle",
+              "desc": "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.",
+              "action": {
+                "kind": "state",
+                "field": "glideFlight"
+              }
+            },
+            {
+              "id": "glide_speed",
+              "label": "Flight speed",
+              "type": "float",
+              "min": 0.5,
+              "max": 8,
+              "step": 0.1,
+              "default": 2,
+              "desc": "How fast glide flight moves (1 = normal glide speed).",
+              "action": {
+                "kind": "state",
+                "field": "glideSpeed"
+              }
+            },
+            {
+              "id": "glide_lift",
+              "label": "Flight lift",
+              "type": "float",
+              "min": -2,
+              "max": 4,
+              "step": 0.1,
+              "default": 0,
+              "desc": "Constant climb while flying (0 = hold height, higher = rise, negative = slow descent).",
+              "action": {
+                "kind": "state",
+                "field": "glideLift"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mounts",
+          "items": [
+            {
+              "id": "mount_god",
+              "label": "Mount-only god mode",
+              "type": "toggle",
+              "desc": "Your horse or mount takes no damage. Works without the normal god mode.",
+              "action": {
+                "kind": "state",
+                "field": "mountGodMode"
+              }
+            },
+            {
+              "id": "mount_no_cooldown",
+              "label": "No mount summon cooldown",
+              "type": "toggle",
+              "desc": "Special mounts, the dragon, war machines and balloons can be called again right away. Horses never had a cooldown. Off puts the timers back.",
+              "action": {
+                "kind": "feature",
+                "name": "mount_no_cooldown"
+              }
+            },
+            {
+              "id": "mount_limits",
+              "label": "Bigger stable / pet limits",
+              "type": "toggle",
+              "desc": "Keep more horses, special mounts, ships, wagons and pets. Horses are already unlimited. Off puts the game limits back.",
+              "action": {
+                "kind": "feature",
+                "name": "mount_limits"
+              }
+            },
+            {
+              "id": "mount_limit_val",
+              "label": "Stable / pet limit",
+              "type": "int",
+              "min": 30,
+              "max": 999,
+              "default": 200,
+              "desc": "How many of each kind you can keep (game: pets 30, special mounts 30, ships 18).",
+              "action": {
+                "kind": "native",
+                "fn": "mount.config",
+                "args": {
+                  "limit": "{v}"
+                }
+              }
+            },
+            {
+              "id": "mount_summon_val",
+              "label": "Mounts out at once (0 = game default)",
+              "type": "int",
+              "min": 0,
+              "max": 50,
+              "default": 0,
+              "desc": "How many of a kind can be called out together. 0 leaves the game value (horses 10, pets 3).",
+              "action": {
+                "kind": "native",
+                "fn": "mount.config",
+                "args": {
+                  "summon": "{v}"
+                }
+              }
+            },
+            {
+              "id": "mount_bond",
+              "label": "Mounts: fast leveling + full trust",
+              "type": "toggle",
+              "desc": "Your horses and mounts reach the next Level of Growth faster, so their skills and stats unlock sooner (the game's own level-ups). Speed is set below. Off puts the game's values back.",
+              "action": {
+                "kind": "feature",
+                "name": "mount_bond"
+              }
+            },
+            {
+              "id": "mount_bond_mult",
+              "label": "Mount growth speed (x)",
+              "type": "int",
+              "min": 1,
+              "max": 100,
+              "default": 10,
+              "desc": "How much faster mounts grow. 10 = each Level of Growth needs a tenth of the riding. 1 = game speed.",
+              "action": {
+                "kind": "native",
+                "fn": "mount.bond_config",
+                "args": {
+                  "mult": "{v}"
+                }
+              }
+            },
+            {
+              "id": "mount_town_warn",
+              "label": "EXPERIMENTAL - Ride dragon / mounts in town",
+              "type": "text",
+              "desc": "WARNING: townsfolk and guards may react oddly, quest / cutscene areas may misbehave, and a big mount or Blackstar can get stuck on buildings or roofs. Save first. Indoor, roof, altitude and cutscene checks stay on. Off puts everything back.",
+              "action": {
+                "kind": "local"
+              }
+            },
+            {
+              "id": "mount_town",
+              "label": "Ride dragon / mounts in town (EXPERIMENTAL)",
+              "type": "toggle",
+              "desc": "Horses and mounts can gallop in towns (the game makes them walk in the big town centres), and calling a mount or Blackstar is no longer refused with 'can't call right now'. Choose what it unlocks with the buttons below (default: both). Off puts the game's rules back.",
+              "action": {
+                "kind": "feature",
+                "name": "mount_town"
+              }
+            },
+            {
+              "id": "mount_town_both",
+              "label": "Town ride: unlock both",
+              "type": "button",
+              "desc": "Gallop in town + call mounts / dragon where the game says 'can't call right now'.",
+              "action": {
+                "kind": "native",
+                "fn": "mount.town_config",
+                "args": {
+                  "mode": "both"
+                }
+              }
+            },
+            {
+              "id": "mount_town_mounts",
+              "label": "Town ride: only mounts gallop",
+              "type": "button",
+              "desc": "Only lets horses and mounts run in towns. Calling stays the game's rules.",
+              "action": {
+                "kind": "native",
+                "fn": "mount.town_config",
+                "args": {
+                  "mode": "mounts"
+                }
+              }
+            },
+            {
+              "id": "mount_town_dragon",
+              "label": "Town ride: only dragon / call",
+              "type": "button",
+              "desc": "Only removes the 'can't call right now' refusal for mounts and Blackstar. Mounts still walk in town centres.",
+              "action": {
+                "kind": "native",
+                "fn": "mount.town_config",
+                "args": {
+                  "mode": "dragon"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Combat",
+      "sections": [
+        {
+          "name": "Combat",
+          "items": [
+            {
+              "id": "one_hit",
+              "label": "One-hit kill",
+              "type": "toggle",
+              "desc": "Your hits kill normal enemies and bosses in one strike.",
+              "action": {
+                "kind": "state",
+                "field": "oneHitKill"
+              }
+            },
+            {
+              "id": "dmg_out",
+              "label": "Damage dealt",
+              "type": "float",
+              "min": 0.1,
+              "max": 50,
+              "step": 0.1,
+              "default": 1,
+              "desc": "Multiplier on the damage you deal (1.0 = normal).",
+              "action": {
+                "kind": "state",
+                "field": "dmgOutMult"
+              }
+            },
+            {
+              "id": "dmg_in",
+              "label": "Damage taken",
+              "type": "float",
+              "min": 0,
+              "max": 5,
+              "step": 0.05,
+              "default": 1,
+              "desc": "Multiplier on the damage you take (0 = none, 1.0 = normal).",
+              "action": {
+                "kind": "state",
+                "field": "dmgInMult"
+              }
+            },
+            {
+              "id": "easy_parry",
+              "label": "Easy perfect parry",
+              "type": "toggle",
+              "desc": "Guarding near a hit becomes a real perfect parry: stagger, counter window and slow motion.",
+              "action": {
+                "kind": "state",
+                "field": "easyParry"
+              }
+            },
+            {
+              "id": "easy_evade",
+              "label": "Easy perfect dodge",
+              "type": "toggle",
+              "desc": "Dodging near a hit becomes a real perfect dodge with the counter window.",
+              "action": {
+                "kind": "state",
+                "field": "easyEvade"
+              }
+            },
+            {
+              "id": "auto_parry",
+              "label": "Always perfect parry (while blocking)",
+              "type": "toggle",
+              "desc": "Any block you're holding when a hit lands counts as a perfect parry.",
+              "action": {
+                "kind": "state",
+                "field": "autoParry"
+              }
+            },
+            {
+              "id": "auto_evade",
+              "label": "Always perfect evade",
+              "type": "toggle",
+              "desc": "A dodge pressed while an enemy attacks always counts as a perfect evade.",
+              "action": {
+                "kind": "state",
+                "field": "autoEvade"
+              }
+            },
+            {
+              "id": "auto_block",
+              "label": "Auto parry (hands-free)",
+              "type": "toggle",
+              "desc": "The trainer taps block for you at the exact perfect-parry moment of incoming attacks.",
+              "action": {
+                "kind": "state",
+                "field": "autoBlock"
+              }
+            },
+            {
+              "id": "auto_counter",
+              "label": "Auto counter",
+              "type": "toggle",
+              "desc": "Taps attack at the perfect moment of every attack aimed at you: a Counter (needs Keen Senses 3), or a Parry Thrust with Auto parry on. Several attackers are countered one after the other.",
+              "action": {
+                "kind": "state",
+                "field": "autoCounter"
+              }
+            },
+            {
+              "id": "counter_me_only",
+              "label": "Counter: only attacks aimed at me",
+              "type": "toggle",
+              "desc": "Auto parry / Auto counter react only to enemies attacking YOU (not your companions). Leave on.",
+              "action": {
+                "kind": "state",
+                "field": "counterMeOnly"
+              }
+            },
+            {
+              "id": "counter_face",
+              "label": "Counter: turn to face the attacker",
+              "type": "toggle",
+              "desc": "Turns you toward the attacker just before the block tap, so hits from the side or behind are countered too. Learns the direction from the first few enemy attacks (counter.status shows when it is ready).",
+              "action": {
+                "kind": "state",
+                "field": "counterFace"
+              }
+            },
+            {
+              "id": "counter_gap",
+              "label": "Counter: gap between attackers (ms)",
+              "type": "int",
+              "min": 100,
+              "max": 1500,
+              "default": 280,
+              "desc": "Pause between two counters when several enemies attack at once. 250-300 is a good start; raise it if a counter gets cut off.",
+              "action": {
+                "kind": "state",
+                "field": "counterGapMs"
+              }
+            },
+            {
+              "id": "counter_cooldown",
+              "label": "Counter: same-enemy cooldown (ms)",
+              "type": "int",
+              "min": 150,
+              "max": 3000,
+              "default": 450,
+              "desc": "One enemy can't trigger a new counter sooner than this (stops double taps on one swing).",
+              "action": {
+                "kind": "state",
+                "field": "counterCooldownMs"
+              }
+            },
+            {
+              "id": "counter_unblock",
+              "label": "Counter unblockables (RISKY)",
+              "type": "toggle",
+              "desc": "WARNING: also counters heavy / unblockable attacks the game says can't be parried. Boss and story moves can get stuck or soft-lock - turn this OFF for boss and quest fights, and save first.",
+              "action": {
+                "kind": "state",
+                "field": "counterUnblock"
+              }
+            },
+            {
+              "id": "snap_aim",
+              "label": "Bow snap to target",
+              "type": "toggle",
+              "desc": "While you aim the bow, your aim is pulled onto the nearest enemy or animal near your crosshair.",
+              "action": {
+                "kind": "feature",
+                "name": "snap_aim"
+              }
+            },
+            {
+              "id": "snap_aim_cone",
+              "label": "Snap cone (degrees around the crosshair)",
+              "type": "int",
+              "min": 2,
+              "max": 45,
+              "default": 12,
+              "desc": "Only targets this close to your crosshair are picked.",
+              "action": {
+                "kind": "native",
+                "fn": "aim.config",
+                "args": {
+                  "cone": "{v}"
+                }
+              }
+            },
+            {
+              "id": "snap_aim_strength",
+              "label": "Snap strength",
+              "type": "int",
+              "min": 5,
+              "max": 100,
+              "default": 35,
+              "desc": "Low = gentle pull, 100 = instant snap.",
+              "action": {
+                "kind": "native",
+                "fn": "aim.config",
+                "args": {
+                  "strength": "{v}"
+                }
+              }
+            },
+            {
+              "id": "snap_aim_objects",
+              "label": "Snap to archery boards / objects",
+              "type": "toggle",
+              "desc": "Turn on for the archery minigame. Off for normal play (it would grab barrels and crates).",
+              "action": {
+                "kind": "feature",
+                "name": "snap_aim_objects"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stealth",
+          "items": [
+            {
+              "id": "super_invisibility",
+              "label": "Super invisibility (nobody notices you, including animals)",
+              "type": "toggle",
+              "desc": "Enemies, guards, townsfolk and wild animals don't notice you - walk right up to a wild horse (even Rokade) without it running off. Uses the game's own sneaking ranges, shrunk to nothing. Attacking someone still starts a fight. Turn it off for quests where someone has to spot you. Replaces Ghost mode while on.",
+              "action": {
+                "kind": "feature",
+                "name": "super_invisibility"
+              }
+            },
+            {
+              "id": "ghost_mode",
+              "label": "Ghost mode",
+              "type": "toggle",
+              "desc": "Enemies and guards can't see or hear you, so nobody starts a fight. Attacking someone still does. Off puts their normal senses back.",
+              "action": {
+                "kind": "feature",
+                "name": "ghost_mode"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "World",
+      "sections": [
+        {
+          "name": "Time",
+          "items": [
+            {
+              "id": "game_speed",
+              "label": "Game speed",
+              "type": "toggle",
+              "desc": "Runs the whole simulation faster or slower without frame-pacing jitter.",
+              "action": {
+                "kind": "state",
+                "field": "gameSpeed"
+              }
+            },
+            {
+              "id": "game_speed_mult",
+              "label": "Speed",
+              "type": "float",
+              "min": 0.1,
+              "max": 10,
+              "step": 0.05,
+              "default": 1,
+              "action": {
+                "kind": "state",
+                "field": "gameSpeedMult"
+              }
+            },
+            {
+              "id": "freeze_time",
+              "label": "Freeze time of day",
+              "type": "toggle",
+              "desc": "Stops the clock and the sun.",
+              "action": {
+                "kind": "state",
+                "field": "timeFrozen"
+              }
+            },
+            {
+              "id": "set_hour",
+              "label": "Hour",
+              "type": "int",
+              "min": 0,
+              "max": 23,
+              "default": 12,
+              "persist": false,
+              "desc": "Pick an hour, then press Set time.",
+              "action": {
+                "kind": "local"
+              }
+            },
+            {
+              "id": "set_time",
+              "label": "Set time",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "world.set_time",
+                "args": {
+                  "hour": "{@set_hour}"
+                }
+              }
+            },
+            {
+              "id": "dawn",
+              "label": "Dawn",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "world.set_time",
+                "args": {
+                  "hour": 6
+                }
+              }
+            },
+            {
+              "id": "noon",
+              "label": "Noon",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "world.set_time",
+                "args": {
+                  "hour": 12
+                }
+              }
+            },
+            {
+              "id": "sunset",
+              "label": "Sunset",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "world.set_time",
+                "args": {
+                  "hour": 19
+                }
+              }
+            },
+            {
+              "id": "midnight",
+              "label": "Midnight",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "world.set_time",
+                "args": {
+                  "hour": 0
+                }
+              }
+            },
+            {
+              "id": "plus_hour",
+              "label": "+1 hour",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "world.advance",
+                "args": {
+                  "hours": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dispatch missions",
+          "items": [
+            {
+              "id": "dispatch_finish",
+              "label": "Finish missions now",
+              "type": "button",
+              "desc": "Skips the in-game clock FORWARD by the hours below (never backward) so running camp dispatch missions finish - then claim them at the camp. The time left on each mission can't be read yet, so it is a fixed skip (default 24 h; every mission takes 1 in-game day on this game version). This moves the WHOLE world clock: NPC schedules, timed events, camp expansions, weather.",
+              "action": {
+                "kind": "native",
+                "fn": "dispatch.finish"
+              }
+            },
+            {
+              "id": "dispatch_skip_hours",
+              "label": "Hours to skip",
+              "type": "int",
+              "min": 1,
+              "max": 72,
+              "default": 24,
+              "desc": "How far 'Finish missions now' moves the clock. 24 h covers any 1-day mission; add a few hours if one is still travelling.",
+              "action": {
+                "kind": "native",
+                "fn": "dispatch.config",
+                "args": {
+                  "skip_hours": "{v}"
+                }
+              }
+            },
+            {
+              "id": "short_missions",
+              "label": "Short missions (1 in-game day)",
+              "type": "toggle",
+              "desc": "Missions you START while this is on take 1 in-game day; running ones keep their time. Off puts the original durations back. On game 1.0.0.3479 every mission already takes 1 day, so this changes nothing there.",
+              "action": {
+                "kind": "feature",
+                "name": "short_missions"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Weather",
+          "items": [
+            {
+              "id": "weather_preset",
+              "label": "Weather preset",
+              "type": "int",
+              "min": 0,
+              "max": 5,
+              "default": 0,
+              "desc": "0 dynamic, 1 clear, 2 overcast, 3 rain, 4 storm, 5 fog.",
+              "action": {
+                "kind": "state",
+                "field": "weatherPreset"
+              }
+            },
+            {
+              "id": "clear_sky",
+              "label": "Force clear sky",
+              "type": "toggle",
+              "action": {
+                "kind": "state",
+                "field": "forceClearSky"
+              }
+            },
+            {
+              "id": "rain",
+              "label": "Rain",
+              "type": "float",
+              "min": 0,
+              "max": 1,
+              "step": 0.01,
+              "default": 0,
+              "action": {
+                "kind": "state",
+                "field": "rainIntensity"
+              }
+            },
+            {
+              "id": "snow",
+              "label": "Snow",
+              "type": "float",
+              "min": 0,
+              "max": 1,
+              "step": 0.01,
+              "default": 0,
+              "action": {
+                "kind": "state",
+                "field": "snowIntensity"
+              }
+            },
+            {
+              "id": "dust",
+              "label": "Dust",
+              "type": "float",
+              "min": 0,
+              "max": 1,
+              "step": 0.01,
+              "default": 0,
+              "action": {
+                "kind": "state",
+                "field": "dustIntensity"
+              }
+            },
+            {
+              "id": "no_wind",
+              "label": "No wind",
+              "type": "toggle",
+              "action": {
+                "kind": "state",
+                "field": "noWind"
+              }
+            },
+            {
+              "id": "wind",
+              "label": "Wind strength",
+              "type": "float",
+              "min": 0,
+              "max": 5,
+              "step": 0.05,
+              "default": 1,
+              "action": {
+                "kind": "state",
+                "field": "windMultiplier"
+              }
+            },
+            {
+              "id": "gust",
+              "label": "Wind gusts",
+              "type": "float",
+              "min": 0,
+              "max": 3,
+              "step": 0.05,
+              "default": 1,
+              "action": {
+                "kind": "state",
+                "field": "windGust"
+              }
+            },
+            {
+              "id": "cloud_thick",
+              "label": "Cloud thickness",
+              "type": "float",
+              "min": 0,
+              "max": 2,
+              "step": 0.05,
+              "default": 1,
+              "action": {
+                "kind": "state",
+                "field": "cloudThick"
+              }
+            },
+            {
+              "id": "cloud_speed",
+              "label": "Cloud speed",
+              "type": "float",
+              "min": 0,
+              "max": 5,
+              "step": 0.05,
+              "default": 1,
+              "action": {
+                "kind": "state",
+                "field": "cloudScrollSpeed"
+              }
+            },
+            {
+              "id": "fog",
+              "label": "Fog",
+              "type": "float",
+              "min": 0,
+              "max": 2,
+              "step": 0.05,
+              "default": 1,
+              "action": {
+                "kind": "state",
+                "field": "fogA"
+              }
+            },
+            {
+              "id": "clear_far_fog",
+              "label": "Clear distant fog",
+              "type": "toggle",
+              "action": {
+                "kind": "state",
+                "field": "clearDistantFog"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Travel",
+      "sections": [
+        {
+          "name": "Teleport",
+          "items": [
+            {
+              "id": "tp_marker",
+              "label": "Teleport to map marker",
+              "type": "button",
+              "desc": "Place a marker on the world map first. Works like Places: you land at the marker (a moment under the map), then the game puts you on the right spot.",
+              "action": {
+                "kind": "native",
+                "fn": "teleport.marker"
+              }
+            },
+            {
+              "id": "tp_method_nexus",
+              "label": "Teleport method: Nexus (loading screen, clean landing)",
+              "type": "toggle",
+              "desc": "On: Places, map-marker teleport and teleport-to-coordinates use the game's own Abyss Nexus fast travel to that exact spot - a short loading screen, then you stand on the ground. 5 s cooldown; refused while loading, in menus or while already travelling. Off (default): the instant method.",
+              "action": {
+                "kind": "state",
+                "field": "tpNexus"
+              }
+            },
+            {
+              "id": "marker_tp_classic",
+              "label": "Marker teleport: classic",
+              "type": "toggle",
+              "desc": "Old method: drop in from the sky at the height below, with fall protection. Off = the new Places-style method.",
+              "action": {
+                "kind": "state",
+                "field": "markerTpClassic"
+              }
+            },
+            {
+              "id": "marker_height",
+              "label": "Classic: drop-in height",
+              "type": "float",
+              "min": 100,
+              "max": 5000,
+              "step": 50,
+              "default": 1200,
+              "action": {
+                "kind": "state",
+                "field": "markerFallbackHeight"
+              }
+            },
+            {
+              "id": "tp_land_direct",
+              "label": "Teleport landing: old method (+3 m drop)",
+              "type": "toggle",
+              "desc": "Off (new): land 0.5 m above the ground and get put straight back on the spot if you fall through the world while it loads. On: the old way (3 m above, the game fixes you up after a moment).",
+              "action": {
+                "kind": "state",
+                "field": "tpLandDirect"
+              }
+            },
+            {
+              "id": "tp_land_lift",
+              "label": "Teleport landing height (m)",
+              "type": "float",
+              "min": 0,
+              "max": 5,
+              "step": 0.1,
+              "default": 0.5,
+              "desc": "How far above the ground you arrive (new method).",
+              "action": {
+                "kind": "state",
+                "field": "tpLandLift"
+              }
+            },
+            {
+              "id": "loc_name",
+              "label": "Bookmark name",
+              "type": "input",
+              "persist": false,
+              "action": {
+                "kind": "local"
+              }
+            },
+            {
+              "id": "save_loc",
+              "label": "Bookmark this spot",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "teleport.save_location",
+                "args": {
+                  "name": "{@loc_name}"
+                }
+              }
+            },
+            {
+              "id": "loc_index",
+              "label": "Bookmark #",
+              "type": "int",
+              "min": 0,
+              "max": 200,
+              "default": 0,
+              "persist": false,
+              "action": {
+                "kind": "local"
+              }
+            },
+            {
+              "id": "goto_loc",
+              "label": "Go to bookmark",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "teleport.goto_saved",
+                "args": {
+                  "index": "{@loc_index}"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Inventory",
+      "sections": [
+        {
+          "name": "Money",
+          "items": [
+            {
+              "id": "silver_amount",
+              "label": "Silver amount",
+              "type": "int",
+              "min": 0,
+              "max": 999999999,
+              "step": 1000,
+              "default": 100000,
+              "persist": false,
+              "action": {
+                "kind": "local"
+              }
+            },
+            {
+              "id": "set_silver",
+              "label": "Set silver",
+              "type": "button",
+              "desc": "Uses the game's own wallet item, so vendors and the HUD agree.",
+              "action": {
+                "kind": "native",
+                "fn": "inventory.set_silver",
+                "args": {
+                  "amount": "{@silver_amount}"
+                }
+              }
+            },
+            {
+              "id": "add_silver",
+              "label": "Add silver",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "inventory.add_silver",
+                "args": {
+                  "amount": "{@silver_amount}"
+                }
+              }
+            },
+            {
+              "id": "pouches",
+              "label": "Spawn 10 silver pouches",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "inventory.silver_pouches",
+                "args": {
+                  "count": 10
+                }
+              }
+            },
+            {
+              "id": "cash_in",
+              "label": "Cash in all silver pouches",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "inventory.cash_in_pouches"
+              }
+            },
+            {
+              "id": "camp_amount",
+              "label": "Camp currency",
+              "type": "int",
+              "min": 0,
+              "max": 9999999,
+              "step": 100,
+              "default": 1000,
+              "persist": false,
+              "action": {
+                "kind": "local"
+              }
+            },
+            {
+              "id": "add_camp",
+              "label": "Add camp currency",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "inventory.camp_currency",
+                "args": {
+                  "amount": "{@camp_amount}"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Items",
+          "items": [
+            {
+              "id": "keep_items",
+              "label": "Items don't decrease",
+              "type": "toggle",
+              "desc": "Donate, deliver, craft or eat and keep the full amount: stackable items come straight back. Gear and quest items are left alone. Close the trainer panel to let it work (edits you make in the panel are kept).",
+              "action": {
+                "kind": "feature",
+                "name": "keep_items"
+              }
+            },
+            {
+              "id": "item_key",
+              "label": "Item key",
+              "type": "input",
+              "persist": false,
+              "desc": "Internal item name, e.g. Money_Copper. Search names in the Items tab.",
+              "action": {
+                "kind": "local"
+              }
+            },
+            {
+              "id": "item_count",
+              "label": "Count",
+              "type": "int",
+              "min": 1,
+              "max": 999999,
+              "default": 1,
+              "persist": false,
+              "action": {
+                "kind": "local"
+              }
+            },
+            {
+              "id": "add_item",
+              "label": "Add item",
+              "type": "button",
+              "desc": "Runs the game's own add-item path with a valid instance id, safe stack sizes and quest items left alone.",
+              "action": {
+                "kind": "native",
+                "fn": "inventory.add_item_key",
+                "args": {
+                  "key": "{@item_key}",
+                  "count": "{@item_count}"
+                }
+              }
+            },
+            {
+              "id": "artifacts",
+              "label": "Collect missing sealed artifacts",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "inventory.sealed_artifacts"
+              }
+            },
+            {
+              "id": "restore_lost",
+              "label": "Restore lost / sold quest items",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "inventory.restore_lost"
+              }
+            },
+            {
+              "id": "consolidate",
+              "label": "Merge split stacks",
+              "type": "button",
+              "action": {
+                "kind": "native",
+                "fn": "inventory.consolidate"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Capacity",
+          "items": [
+            {
+              "id": "slot_size",
+              "label": "Bigger storage",
+              "type": "toggle",
+              "desc": "Raises every storage's slot count. Always clamped to the game's own table limit (max 700) - going past it is one cause of Error 298648703.",
+              "action": {
+                "kind": "state",
+                "field": "invSlotSize"
+              }
+            },
+            {
+              "id": "slot_size_val",
+              "label": "Slots",
+              "type": "int",
+              "min": 50,
+              "max": 700,
+              "step": 10,
+              "default": 700,
+              "action": {
+                "kind": "state",
+                "field": "invSlotSizeVal"
+              }
+            },
+            {
+              "id": "stack_size",
+              "label": "Bigger stacks",
+              "type": "toggle",
+              "desc": "Only stackable items (materials, consumables, currency). Weapons, armor and quest documents are never touched.",
+              "action": {
+                "kind": "state",
+                "field": "invStackSize"
+              }
+            },
+            {
+              "id": "stack_size_val",
+              "label": "Stack size",
+              "type": "int",
+              "min": 100,
+              "max": 999999,
+              "step": 100,
+              "default": 999999,
+              "action": {
+                "kind": "state",
+                "field": "invStackSizeVal"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Overlay",
+      "sections": [
+        {
+          "name": "Trainer",
+          "items": []
+        },
+        {
+          "name": "Display",
+          "items": [
+            {
+              "id": "show_fps",
+              "label": "FPS counter",
+              "type": "toggle",
+              "action": {
+                "kind": "state",
+                "field": "showFps"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Appearance",
+      "sections": [
+        {
+          "name": "Transmog",
+          "items": [
+            {
+              "id": "open_transmog",
+              "label": "Open / close Live Transmog (Home key)",
+              "type": "button",
+              "desc": "Change how each armor slot looks, live. Stats stay.",
+              "action": {
+                "kind": "key",
+                "vk": 36,
+                "close_panel": true
+              }
+            },
+            {
+              "id": "tm_hide",
+              "label": "Hide a piece: set its slot to (none) in Live Transmog",
+              "type": "text",
+              "desc": "Helm, chest, cloak, gloves and boots can each be set to (none)."
+            },
+            {
+              "id": "tm_color",
+              "label": "Dye a transmog: the Color Override tab in each slot's popup",
+              "type": "text",
+              "desc": "Per-region custom colors, even on outfits the dye merchant refuses (experimental, active after the next game start)."
+            },
+            {
+              "id": "dye_hint",
+              "label": "Dye your real gear: Items tab > Dye",
+              "type": "text",
+              "desc": "The game's own dye system: every zone, palette, materials and wear."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

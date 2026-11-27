@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "style": "crimson",
+  "pieces": {
+    "row": {
+      "kind": "3slice",
+      "w": 740,
+      "h": 70,
+      "l": 20,
+      "r": 4
+    },
+    "tab_active": {
+      "kind": "3slice",
+      "w": 251,
+      "h": 66,
+      "l": 20,
+      "r": 22
+    },
+    "tab": {
+      "kind": "3slice",
+      "w": 248,
+      "h": 64,
+      "l": 20,
+      "r": 20
+    },
+    "badge": {
+      "kind": "3slice",
+      "w": 151,
+      "h": 43,
+      "l": 14,
+      "r": 14
+    },
+    "field": {
+      "kind": "3slice",
+      "w": 187,
+      "h": 48,
+      "l": 14,
+      "r": 39
+    },
+    "button": {
+      "kind": "3slice",
+      "w": 223,
+      "h": 51,
+      "l": 16,
+      "r": 16
+    },
+    "check_on": {
+      "kind": "image",
+      "w": 41,
+      "h": 40
+    },
+    "check_off": {
+      "kind": "image",
+      "w": 41,
+      "h": 40
+    },
+    "ico_helmet": {
+      "kind": "image",
+      "w": 56,
+      "h": 56
+    },
+    "ico_swords": {
+      "kind": "image",
+      "w": 56,
+      "h": 56
+    },
+    "ico_runner": {
+      "kind": "image",
+      "w": 56,
+      "h": 56
+    },
+    "ico_chest": {
+      "kind": "image",
+      "w": 56,
+      "h": 56
+    },
+    "ico_knot": {
+      "kind": "image",
+      "w": 56,
+      "h": 56
+    },
+    "ico_castle": {
+      "kind": "image",
+      "w": 56,
+      "h": 56
+    },
+    "ico_horse": {
+      "kind": "image",
+      "w": 56,
+      "h": 56
+    },
+    "ico_gear": {
+      "kind": "image",
+      "w": 56,
+      "h": 56
+    },
+    "ico_heart": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "ico_boot": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "ico_eye": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "ico_blades": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "ico_sigil": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "ico_coins": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "ico_magnet": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "ico_sprint": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "ico_horsehead": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "ico_pin": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "ico_skull": {
+      "kind": "image",
+      "w": 60,
+      "h": 60
+    },
+    "frame": {
+      "kind": "9slice",
+      "w": 1122,
+      "h": 1402,
+      "l": 0,
+      "t": 700,
+      "r": 0,
+      "b": 701
+    },
+    "frame_top": {
+      "kind": "9slice",
+      "w": 1122,
+      "h": 270,
+      "l": 940,
+      "t": 0,
+      "r": 181,
+      "b": 0
+    },
+    "frame_bot": {
+      "kind": "9slice",
+      "w": 1122,
+      "h": 1132,
+      "l": 815,
+      "t": 430,
+      "r": 306,
+      "b": 701
+    }
+  },
+  "layout": {
+    "ref_w": 1122,
+    "ref_h": 1402,
+    "stretch_y": 700,
+    "split_y": 270,
+    "top_stretch_x": 940,
+    "stretch_x": 815,
+    "design_h": 1460,
+    "default_wide": 1.25,
+    "winbtns": [
+      948,
+      145,
+      1071,
+      203
+    ],
+    "title_box": [
+      430,
+      292,
+      955,
+      346
+    ],
+    "tabs_x": 47,
+    "tabs_y": 296,
+    "tab_step": 73,
+    "tabs_bottom_from_bottom": 536,
+    "tab_icon_x": 24,
+    "content_x": 322,
+    "content_y": 374,
+    "content_right_from_right": 67,
+    "content_bottom_from_bottom": 177,
+    "status_x": 364,
+    "status_y0_from_bottom": 130,
+    "status_y1_from_bottom": 72,
+    "status_right": 748,
+    "version_x0": 956,
+    "version_x1": 1046,
+    "version_y0_from_bottom": 120,
+    "version_y1_from_bottom": 76,
+    "badge_prefix": "Hotkey:",
+    "tab_icon_map": {
+      "HOME": "castle",
+      "FAVORITES": "heart",
+      "PLAYER": "helmet",
+      "MOVEMENT": "runner",
+      "COMBAT": "swords",
+      "WORLD": "eye",
+      "TRAVEL": "pin",
+      "INVENTORY": "chest",
+      "OVERLAY": "gear",
+      "APPEARANCE": "boot",
+      "ITEMS": "coins",
+      "SKILLS": "knot",
+      "CAMP": "horse",
+      "GUARD": "sigil",
+      "BRIDGE": "gear",
+      "MOUNT": "horse",
+      "LOOT": "chest",
+      "SETTINGS": "gear",
+      "INFO": "gear"
+    }
+  }
+}

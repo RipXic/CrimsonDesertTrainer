@@ -1,0 +1,13 @@
+{
+  "commits": [
+    {"sig": "inv_commit_placement"},
+    {"sig": "inv_holder_insert"},
+    {"sig": "inv_commit"},
+    {"sig": "inv_set_expand_slots"},
+    {"sig": "equip_batch"},
+    {"sig": "friendly_set_npc"},
+    {"sig": "friendly_set_pet"}
+  ],
+  "error_reporters": [],
+  "error_codes": [298648703]
+}

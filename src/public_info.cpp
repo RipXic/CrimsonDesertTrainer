@@ -1,0 +1,91 @@
+// Crimson Bridge - "Info" page of the public trainer (WB_PUBLIC=1 builds replace the dev "Bridge" page with it).
+// Trainer + game version, and which features work on the running game version (from the self-heal, src/heal.cpp).
+// No dev link, no research tools.
+#include "common.h"
+#include "imgui.h"
+#include "ui_kit.h"
+#include <filesystem>
+#include <fstream>
+#pragma comment(lib, "advapi32.lib")   // GetUserNameA
+
+namespace wb {
+
+// ------------------------------------------------------------------ trainer report (Support)
+// One text file a player can send: versions, which features work on this game version, the loaded mods list and this
+// session's log. The user name and the folders on this PC are removed. Saved in logs\reports\ and copied to the clipboard.
+static std::string read_text(const std::string& path, size_t maxBytes) {
+    FILE* f = nullptr; if (fopen_s(&f, path.c_str(), "rb") || !f) return "(not found)\n";
+    std::string s; char b[4096]; size_t n;
+    while ((n = fread(b, 1, sizeof b, f)) > 0) s.append(b, n);
+    fclose(f);
+    if (s.size() > maxBytes) s = "(... first part cut ...)\n" + s.substr(s.size() - maxBytes);
+    return s;
+}
+static void scrub(std::string& s, std::string what, const char* with) {
+    if (what.size() < 3) return;
+    for (size_t p = 0; (p = s.find(what, p)) != std::string::npos; p += strlen(with)) s.replace(p, what.size(), with);
+    for (auto& c : what) c = (char)tolower((unsigned char)c);   // paths come in both cases
+    std::string low = s; for (auto& c : low) c = (char)tolower((unsigned char)c);
+    for (size_t p = 0; (p = low.find(what, p)) != std::string::npos; ) { s.replace(p, what.size(), with); low.replace(p, what.size(), with); p += strlen(with); }
+}
+static std::string g_reportMsg;
+static void make_report() {
+    std::string r = "Crimson Desert Trainer report\r\n=============================\r\n";
+    r += std::string("Trainer ") + kVersion + "\r\nGame " + game_build_id() + "\r\n";
+    json st = heal_call("heal.status", json::object()).value("data", json::object());
+    r += "\r\nFeatures on this game version:\r\n";
+    if (!st.value("needed", false)) r += "  every feature available (game version verified)\r\n";
+    for (auto& f : st.value("features", json::array())) r += "  " + f.value("state", std::string()) + " - " + f.value("feature", std::string()) + "\r\n";
+    r += "\r\nloaded_mods.log:\r\n" + read_text(g_cfg.root + "\\loaded_mods.log", 8000);
+    r += "\r\ntrainer.log:\r\n" + read_text(g_cfg.root + (WB_PUBLIC ? "\\trainer.log" : "\\bridge.log"), 200000);
+    // remove who and where: user name, profile folder, the game / trainer folders
+    char buf[MAX_PATH]; DWORD n = MAX_PATH;
+    if (GetEnvironmentVariableA("USERPROFILE", buf, MAX_PATH)) scrub(r, buf, "%USERPROFILE%");
+    if (GetUserNameA(buf, &n)) scrub(r, buf, "<user>");
+    if (GetModuleFileNameA(nullptr, buf, MAX_PATH)) { std::string g = buf; g = g.substr(0, g.find_last_of("\\/")); scrub(r, g, "<game bin64>"); }
+    scrub(r, g_cfg.root, "<trainer folder>");
+    namespace fs = std::filesystem; std::error_code ec;
+    const fs::path dir = fs::path(g_cfg.root) / "logs" / "reports"; fs::create_directories(dir, ec);
+    SYSTEMTIME t; GetLocalTime(&t); char nm[64];
+    sprintf_s(nm, "report_%04d%02d%02d_%02d%02d%02d.txt", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    { std::ofstream f(dir / nm, std::ios::binary); f << r; }
+    bool clip = false;
+    if (OpenClipboard(nullptr)) {
+        EmptyClipboard();
+        if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, r.size() + 1)) {
+            memcpy(GlobalLock(h), r.c_str(), r.size() + 1); GlobalUnlock(h);
+            clip = SetClipboardData(CF_TEXT, h) != nullptr; if (!clip) GlobalFree(h);
+        }
+        CloseClipboard();
+    }
+    g_reportMsg = std::string("Saved as CrimsonTrainer\\logs\\reports\\") + nm + (clip ? " and copied to the clipboard." : ".");
+    log("[report] %s", nm);
+}
+
+void draw_public_info() {
+    ImGui::TextUnformatted("Crimson Desert Trainer (beta)");
+    ImGui::TextDisabled("Trainer %s  -  game %s", kVersion, game_version().c_str());
+    ImGui::Dummy(ImVec2(0, 6));
+    ImGui::TextWrapped("INSERT opens and closes this window. Your saves are backed up automatically (Guard page).");
+    ImGui::Dummy(ImVec2(0, 6));
+    ImGui::TextUnformatted("Support");
+    ImGui::TextWrapped("Something not working? Create a trainer report and send it with your message. "
+                       "Your user name and folders are removed from it.");
+    if (ImGui::Button("Create trainer report")) make_report();
+    if (!g_reportMsg.empty()) ImGui::TextDisabled("%s", g_reportMsg.c_str());
+    ImGui::Dummy(ImVec2(0, 10));
+    json st = heal_call("heal.status", json::object());
+    const json d = st.value("data", json::object());
+    if (!d.value("needed", false)) { ImGui::TextColored(ui::rgbv(ui::kGreen), "%s", "Every feature is available on this game version."); return; }
+    ImGui::TextWrapped("The game was updated. The trainer checked this version at start; features marked 'Not on this version yet' "
+                       "come back in a trainer update, everything else works.");
+    ImGui::Dummy(ImVec2(0, 6));
+    for (auto& f : d.value("features", json::array())) {
+        const std::string state = f.value("state", std::string());
+        const bool on = state != "Not on this version yet";
+        ImGui::TextColored(ui::rgbv(on ? ui::kGreen : ui::kAmber), "%s", on ? "Available" : "Not on this version yet");
+        ImGui::SameLine(ui::S(200)); ImGui::TextUnformatted(f.value("feature", std::string()).c_str());
+    }
+}
+
+} // namespace wb

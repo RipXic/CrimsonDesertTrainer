@@ -1,0 +1,530 @@
+{
+  "sigs": [
+    {
+      "name": "authoritative_clear_pin",
+      "pattern": "66 C7 87 ED 01 00 00 00 03 C6 87 EF 01 00 00 00",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_Authoritative_ClearPin: Authoritative destination pin clear site in sub_140718BD0 / sub_140718C36 Intercepts the engine clearing/cancelling the destination marker pin: rdi = destination marker controller, [rdi + 0x1ED] = 0x300, [rdi + 0x1EF] = "
+    },
+    {
+      "name": "authoritative_set_pin",
+      "pattern": "C5 F8 10 87 B0 05 00 00 C5 F8 11 83 F8 01 00 00",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_Authoritative_SetPin: Authoritative destination pin placement in sub_14374FA00 (TU 2.01+ and legacy) Directly captures the player's map click destination pin placement: rbx = authoritative destination marker controller, [rdi + 0x5F0] = clicke",
+      "alts": [
+        "C5 F8 10 87 F0 05 00 00 C5 F8 11 83 F8 01 00 00"
+      ]
+    },
+    {
+      "name": "combat_timing_eval",
+      "pattern": "48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 98 FD FF FF 48 81 EC 30 03 00 00",
+      "resolve": "match",
+      "note": "[TU 2.04 / 1.0.0.3446 pattern; older kept in alts] Trinity v2.00-update kSig_CombatTimingEval: --- Combat Timing & Hitbox Evaluator: Perfect Parry & Perfect Dodge (sub_1407219c0) --- Evaluates incoming attack timing windows for Perfect Parry (r9b == 1) and Perfect Dodge (r9b == 0). Returning true and setting *outR",
+      "alts": [
+        "48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 D8 FD FF FF",
+        "48 8B C4 41 55 41 56 41 57 48 83 EC 70 C5 78 29 40 A8"
+      ]
+    },
+    {
+      "name": "damage_apply",
+      "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 70 49 8B C1 49 8B E8 0F B7 DA 48 8B F1 4D 85 C9",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_DamageApply: Argument/caller layout cross-checked against an earlier game build (sub_1412D8340 there - byte-identical dispatch shape) and re-validated in our dump: unique match at 0x145B2A0.",
+      "alts": [
+        "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 49 8B C1 49 8B E8 0F B7 DA 48 8B F1 4D 85 C9"
+      ]
+    },
+    {
+      "name": "destination_marker_global_ref",
+      "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 98 A8 00 00 00 C4 C1 78 10 04 24",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_DestinationMarker_GlobalRef: --- Map Marker Teleport (clean-room marker capture from crimsondesert-main / mul0095/Trinity) ---"
+    },
+    {
+      "name": "dye_apply_batch",
+      "pattern": "4C 89 44 24 18 48 89 54 24 10 55 53 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 68 49 8B F0",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_DyeApplyBatch: The client dye-ack applier (sub_140915B80 / TU 2.01 verified): int* f(void* equipComponent, int* outErr, void* batch1960) Called directly with our crafted batch. Checks possessor and triggers GPU material update.",
+      "alts": []
+    },
+    {
+      "name": "dye_apply_slot",
+      "pattern": "48 89 5C 24 18 4C 89 4C 24 20 66 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 30 4D 8B",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_DyeApplySlot: TU 2.01: void f(void* comp, uint16_t slotTag, const uint8_t rec[16], int channel) TU 2.02: void f(void* comp, uint16_t slotTag, int channel, const uint8_t* rec) Works universally for ALL equipped components (Player chara",
+      "alts": [
+        "48 83 EC 30 41 0F B7 D9 48 8B FA 48 8B E9 48 8B 41 08 48 8D 50 08 45 33 FF"
+      ]
+    },
+    {
+      "name": "dye_notify",
+      "pattern": "4C 8B DC 49 89 5B 10 49 89 6B 20 45 89 43 18 56 57 41 54 41 56 41 57 48 83 EC 50 41 8B D8",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_DyeNotify: localized notification). Hooked so the auto-restore's batch replays can suppress it - only the USER's dye action should toast. Tail-call/jmp forms may exist in other TUs; re-find via the call inside kSig_DyeApplyBatch."
+    },
+    {
+      "name": "dye_record_remove",
+      "pattern": "44 8B 91 80 00 00 00 33 C0 4C 8B D9 45 85 D2 0F 84",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_DyeRecordRemove: channel byte at record+6), so the mod's in-place removal fallback in CallDyeRecordRemove (dye.cpp) covers this path without g_dyeRecRemove. Kept for reference / older builds only - both forms FAIL on 2.02:",
+      "alts": [
+        "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B D9 41 0F B6 F8 48 8B F2 48 8B 0D ?? ?? ?? ??"
+      ]
+    },
+    {
+      "name": "dye_upsert",
+      "pattern": "48 8B 41 78 4C 8D 49 78 45 8B 51 08 41 8B CA 48 C1 E1 04",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_DyeUpsert: Used for the inventory-instance mirror. The `49 C1 E0 04` is the 16-byte record stride (shl r8,4) - semantic, keep literal. TU 2.01+ DyeUpsert (sub_1423542D0) - 100% unique match",
+      "alts": [
+        "48 89 5C 24 18 48 89 6C 24 20 56 57 41 54 41 56 41 57 48 83 EC 30 4C 8B 51 78",
+        "48 8B 41 ? 4C 8B D1 44 8B 41 ? 49 C1 E0 04",
+        "48 8B 41 78 4C 8B D1 44 8B 81 80 00 00 00 49 C1 E0 04"
+      ]
+    },
+    {
+      "name": "dye_visual_clear",
+      "pattern": "48 89 5C 24 18 44 88 4C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC ?? 45 0F B7 F0 48 8B FA 48 8B F1 45 33 E4 48 8B 49 08 48 89 4D ?? 4C 89 65 E8 4C 89 65 F0",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_DyeVisualClear: material again. void f(void* comp, void* entry, uint16_t slotTag, uint8_t channel, uint8_t stackZero /*=0*/)",
+      "alts": [
+        "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 45 0F B6 E9 45 0F B7"
+      ]
+    },
+    {
+      "name": "dye_visual_set",
+      "pattern": "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 40 FF FF FF 48 81 EC C0 01 00 00 45 0F B7 F1 49 8B F8 48 8B F2 45 33 E4 44 89 64 24 78 48 8B 51 08 48 89 55 70 48 8B 42 68 48 8B 48 40 48 8B 81 30 01 00 00",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_DyeVisualSet: uint8_t stackZero /*=0*/) Builds the material parameter block from `rec` and pushes the override into the item's GPU material instance (call 0x1403847d0 inside).",
+      "alts": [
+        "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? FF FF FF 48 81 EC ?? 01 00 00 45 0F B7 F1 49 8B F0 48 8B FA 45 33 E4 44 89 64 24 ?? 48 8B 51 08 48 89 55 ?? 48 8B 42 68 48 8B 48 40 48 8B 81 30 01 00 00",
+        "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 50 FF FF FF 48 81 EC B0 01 00 00 45 0F B7 F1"
+      ]
+    },
+    {
+      "name": "env_manager",
+      "pattern": "48 8B 0D ?? ?? ?? ?? 48 8B 01 FF 50 60 48 8B 88 E0 0E 00 00 48 8B 81 90 00 00 00",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_EnvManager: if the trailing pin drifts, the rip-resolve stays correct. Old (TU 1.18-2.01, FAIL on 2.02): \"48 8B 0D ?? ?? ?? ?? 48 8B 01 FF 50 40 48 8B D7 48 8B 88 E0 0E 00 00\"",
+      "alts": [
+        "48 8B 0D ?? ?? ?? ?? 48 8B 01 FF 50 40 48 8B 88 F0 0E 00 00"
+      ]
+    },
+    {
+      "name": "equip_batch",
+      "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC ?? 00 00 00 4D 8B F8 4C 8B E2 48 8B D9 4C 8B 69 08",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_EquipBatch: prologue through the arg shuffle (mov r15,r8; mov r12,rdx; mov r14,rcx; mov r13,[rcx+8]); stack/frame immediates wildcarded. Unique. TU 2.01+ EquipBatch (sub_142B474B0): unique match.",
+      "alts": [
+        "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ? ? ? ? B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 4D 8B E0 4C 8B EA 4C 8B F1 4C 8B 79 08",
+        "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ? ? ? ? B8 ? ? ? ? E8 ? ? ? ? 48 2B E0 4D 8B F8 4C 8B E2 4C 8B F1 4C 8B 69 08"
+      ]
+    },
+    {
+      "name": "equip_batch_hooked",
+      "pattern": "?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 48 8D 6C 24 D9 48 81 EC ?? 00 00 00 4D 8B F8 4C 8B E2 48 8B D9 4C 8B 69 08",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_EquipBatch_Hooked: TU 2.01+ EquipBatch (sub_142B474B0) wildcarded prologue (matches even if hooked by MinHook or other detours)"
+    },
+    {
+      "name": "equip_effect_refresh",
+      "pattern": "48 89 5C 24 10 55 56 57 48 83 EC 40 48 8B DA 48 8B F9 80 49 22 20 4C 8D",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_EquipEffectRefresh: DO NOT CALL ON TU 2.02/rev2850: this pattern matches 0x140E7C580, UIGamePlayControlChallengeDescription's virtual member (vtable +8), not equipment refresh. Retained solely for the older-build path.",
+      "alts": [
+        "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60 4C 8B F2 48 8B F1 80 49 22 20 4C 8D 81 00 01 00 00",
+        "48 89 5C 24 ? 48 89 54 24 ? 48 89 4C 24 ? 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60 4C 8B F2"
+      ]
+    },
+    {
+      "name": "evaluate_crime_wanted_state",
+      "pattern": "48 89 5C 24 08 48 8B 41 40 45 33 D2 8B 49 48 48 8B DA 4C 6B D9 38 41 B0 07",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_EvaluateCrimeWantedState: Evaluates crime records on actors; returning 7 (eWantedState_None) blocks Witness/Pursuit/Bounty"
+    },
+    {
+      "name": "field_time_realm",
+      "pattern": "BA ?? 01 00 00 48 8B 08 0F B6 04 0A 84 C0 74 0A C5 FC 10 05 ?? ?? ?? ?? EB 08 C5 FC 10 05 ?? ?? ?? ??",
+      "resolve": "match",
+      "note": "Trinity kSig_FieldTimeRealm: TLS realm probe (mov edx,1F2h = client/server selector byte) then server/client time globals."
+    },
+    {
+      "name": "field_time_tick",
+      "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 74 24 20 55 48 8B EC 48 83 EC 70 48 8B F9",
+      "resolve": "match",
+      "note": "[TU 2.04 / 1.0.0.3446 pattern; older kept in alts] Trinity v2.00-update kSig_FieldTimeTick: distinctive accumulator add `vaddss xmm0, xmm1, [rcx+2Ch]` (make_signature_for_function, unique in this build). TU 2.01+ FieldTimeTick (unique match @ 0x1409BC623)",
+      "alts": [
+        "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 64 24 20 55 41 56 41 57 48 8B EC 48 83 EC 70 48 8B F9 C5 F2 58 41 2C",
+        "48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 55 41 56 41 57 48 8B EC 48 83 EC 70 48 8B F9 C5 F2 58 41 2C"
+      ]
+    },
+    {
+      "name": "frame_timer_body",
+      "pattern": "48 8B C4 48 89 58 10 48 89 68 18 48 89 70 20 57 41 54 41 55 41 56 41 57 48 81 EC C0 01 00 00 C5 F8 29 70 C8",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_FrameTimerBody: match+37: `vmovss xmm0, cs:dword_615A4F0`     (value; 8-byte instr) IDB match at 0x8FC348. Unique block. TU 2.01+ direct function entry for FrameTimerUpdate (unique match @ 0x140A541C0):",
+      "alts": [
+        "48 8B C4 48 89 58 10 48 89 68 18 56 57 41 54 41 56 41 57 48 81 EC B0 01 00 00 C5 F8 29 70",
+        "48 8B F9 48 8B 41 60 C5 FA 10 40 64 C5 FA 11 40 60"
+      ]
+    },
+    {
+      "name": "friendly_alert_disp",
+      "pattern": "48 89 5C 24 10 66 44 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 B0 48 81 EC 50 01",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_FriendlyAlertDisp: FactionRelationAlertDispatcher (0x142759760): The authoritative UI and Faction dispatcher OBSOLETE in TU 2.02.00 (0 hits in final scan; kept for reference)."
+    },
+    {
+      "name": "friendly_npc_trust_writer",
+      "pattern": "48 89 5C 24 10 66 44 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC F0 00 00 00",
+      "resolve": "match",
+      "note": "reference only on 2.04",
+      "alts": []
+    },
+    {
+      "name": "friendly_set_npc",
+      "pattern": "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 70 49 8B F8 4C 8B E9 65 48 8B 04 25 58 00 00 00 4C 8B 38 B9 ?? 01 00 00 48 8B 05 ?? ?? ?? ?? 42 80 3C 39 00 48 0F 45 05 ?? ?? ?? ?? 48 8B 00 48 8B 48 08",
+      "resolve": "match",
+      "note": "TU 2.04 SetNpcTyped(comp, u16 type, record) @0x2079960 (3462) / 0x2076590 (3446); 3 args",
+      "alts": [
+        "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 70 49 8B F8 4C 8B E9 65 48 8B 04 25 58 00 00 00 4C 8B 38 B9 ?? 01 00 00 48 8B 05 ?? ?? ?? ?? 42 80 3C 39 00 48 0F 45 05 ?? ?? ?? ?? 48 8B 00 48 8B 48 08 48 8B 49 28 44 8B 81 18 01 00 00"
+      ]
+    },
+    {
+      "name": "friendly_set_pet",
+      "pattern": "40 53 55 56 57 41 56 48 83 EC 60 48 89 D3 48 89 CE 0F B7 52 64 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 8B 05 ?? ?? ?? ?? 48 85 C0 4C 0F 45 C0 31 ED 39 6E 1C",
+      "resolve": "match",
+      "note": "TU 2.04 SetPet @0xC6268B0 (3462) / 0xC70B770 (3446), via thunk 0x20793B0",
+      "alts": [
+        "40 53 55 56 57 41 56 48 83 EC 60 48 89 D7 48 89 CE 0F B7 52 64 E8 ?? ?? ?? ?? 31 ED 39 6E 1C"
+      ]
+    },
+    {
+      "name": "friendly_trust_site_a",
+      "pattern": "48 3B CA 75 F2 EB 3A C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20",
+      "resolve": "match",
+      "note": "reference only on 2.04",
+      "alts": []
+    },
+    {
+      "name": "friendly_trust_site_b",
+      "pattern": "48 39 D1 75 F2 EB ?? C5 FC 10 07",
+      "resolve": "match",
+      "note": "reference only on 2.04",
+      "alts": []
+    },
+    {
+      "name": "game_core_global",
+      "pattern": "48 8B 0D ?? ?? ?? ?? 48 8B 49 58 E8 ?? ?? ?? ?? 90 40 38 74 24 40",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_GameCoreGlobal: that follows the call. Rip target = 0x146C2D9F0 == charMgr(0x146C2DF18) - 0x528, exactly the relationship the TU 2.01 IDB recorded, so the [rcx+0x58] deref + rip-resolve contract is unchanged.",
+      "alts": [
+        "48 8B 0D ?? ?? ?? ?? 48 8B 49 58 E8"
+      ]
+    },
+    {
+      "name": "game_speed",
+      "pattern": "80 3D ?? ?? ?? ?? 01 75 30 48 8B 4F 58 41 8B C7 C5 78 2F ?? 64 0F 97 C0 85 C0 74 09 80 3D ?? ?? ?? ?? 01 75 14 C5 FA 10 05 ?? ?? ?? ?? C5 FA 11 41 64 C6 05 ?? ?? ?? ?? 00",
+      "resolve": "match",
+      "note": "Trinity kSig_GameSpeed: +2 disp32 of flag cmp (instr 7); +37 vmovss xmm0, cs:<speed value> (instr 8)."
+    },
+    {
+      "name": "inv_commit",
+      "pattern": "48 89 5C 24 20 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 60 FD FF FF 48 81 EC B0 03 00 00 41 0F B7 F1 4C 8B EA 48 8B F9",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_InvCommit: reachable points at that arena. Capture-at-load is the route; this is it. Unique byte signature. TU 2.01+ Transaction Commit (unique match @ 0x142A9A260)",
+      "alts": [
+        "48 89 5C 24 20 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 D0 FC FF FF 48 81 EC",
+        "4C 89 44 24 ? 48 89 54 24 ? 48 89 4C 24 ? 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ? 48 81 EC 48 01 00 00 4D 8B D0 48 8B D1"
+      ]
+    },
+    {
+      "name": "inv_commit_placement",
+      "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 C0 F3 FF FF 48 81 EC 40 0D 00 00",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_InvCommitPlacement: 3rd arg is a genuine don't-care: it only supplies the high bits of a scratch whose low word is immediately overwritten with the typeId. TU 2.01+ Per-placement COMMIT (unique match @ 0x14207A2C0)",
+      "alts": [
+        "48 89 5C 24 ? 4C 89 44 24 ? 55 56 57 48 83 EC 30 41 0F B7 59"
+      ]
+    },
+    {
+      "name": "inv_core_global",
+      "pattern": "40 53 48 83 EC 20 48 8B 59 08 48 8B 05 ? ? ? ? 48 8B 48 30 48 8B 83 A0 00 00 00",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_InvCoreGlobal: match+0x15 (7-byte instruction). TU 2.01+ InvCoreGlobal (IDB 0x14035C6F0): unique match. Body: push rbx; sub rsp,20; mov rbx,[rcx+8]; mov rax, cs:<global>; mov rcx,[rax+30h]",
+      "alts": [
+        "48 89 54 24 ? 53 48 83 EC 30 48 8B DA C7 44 24 20 00 00 00 00 48 8B 05 ? ? ? ? 48 8B 50 30 48 8B 52 50 48 8B CB E8"
+      ]
+    },
+    {
+      "name": "inv_core_ptr",
+      "pattern": "40 53 48 83 EC 20 48 8B 59 08 48 8B 05 ? ? ? ? 48 8B 48 30 48 8B 83 A0 00 00 00",
+      "resolve": "rip",
+      "offset": 21,
+      "rip_disp": 3,
+      "instr_len": 7,
+      "note": "Address of the inventory core global (derived from inv_core_global).",
+      "alts": [
+        "48 89 54 24 ? 53 48 83 EC 30 48 8B DA C7 44 24 20 00 00 00 00 48 8B 05 ? ? ? ? 48 8B 50 30 48 8B 52 50 48 8B CB E8"
+      ]
+    },
+    {
+      "name": "inv_free_placements",
+      "pattern": "48 89 5C 24 10 48 89 4C 24 08 57 48 83 EC 20 48 8B D9 48 8B 09 8B 43 08 48 69 D0 D8 00 00 00 48 03 D1 E8 ?? ?? ?? ?? 90 48 8B 3B 48 8D 43 10",
+      "resolve": "match",
+      "note": "Trinity kSig_InvFreePlacements.",
+      "alts": [
+        "48 89 4C 24 08 53 48 83 EC 20 48 8B D9 48 8B 09 8B 43 08 48 69 D0 D8 00 00 00 48 03 D1 E8 ? ? ? ? 90 48 8B 0B 48 8D 43 10 48 3B C8"
+      ]
+    },
+    {
+      "name": "inv_get_holder",
+      "pattern": "40 53 48 83 EC 20 48 8B 41 68 48 8B D9 48 8B 0D ?? ?? ?? ?? 48 8B 50 20 0F B7 52 30 E8",
+      "resolve": "match",
+      "note": "Trinity kSig_InvGetHolder.",
+      "alts": [
+        "40 53 48 83 EC 20 48 8B 41 68 48 8B D9 48 8B 50 20 0F B7 52 30",
+        "40 53 48 83 EC 20 48 8B 41 68 48 8B D9 48 8B 48 20 0F B7 41 30"
+      ]
+    },
+    {
+      "name": "inv_get_item_qty",
+      "pattern": "48 89 5C 24 10 57 48 83 EC 20 0F B7 DA E8 ?? ?? ?? ?? 48 8B F8 48 85 C0 75 0B",
+      "resolve": "match",
+      "note": "Trinity kSig_InvGetItemQty: native GetItemQuantity (HUD wallet, vendors, crafting).",
+      "alts": [
+        "48 89 5C 24 20 57 48 83 EC 20 0F B7 DA E8 ?? ?? ?? ??",
+        "66 89 54 24 10 53 57 48 83 EC 28 0F B7 DA",
+        "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC 20 49 8B E8 0F B7 DA"
+      ]
+    },
+    {
+      "name": "inv_holder_insert",
+      "pattern": "48 89 5C 24 20 4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 30 FE FF FF 48 81 EC D0 02 00 00 41 0F B7 D9 4D 8B F0",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_InvHolderInsert: per-frame server reconcile overwrites it; writing the SAME slot in BOTH holders makes the edit real, usable, and non-reverting (live-proven). TU 2.01+ Per-holder insert planner (unique match @ 0x142A18960 in .data2)",
+      "alts": [
+        "48 89 5C 24 20 4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 10 FE FF FF 48 81 EC F0 02 00 00",
+        "48 89 5C 24 20 4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 20 FE FF FF 48 81 EC E0 02 00 00",
+        "48 89 5C 24 ? 4C 89 44 24 ? 48 89 54 24 ? 48 89 4C 24 ? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ? ? ? ? 48 81 EC F0 02 00 00",
+        "48 89 5C 24 ? 4C 89 44 24 ? 48 89 54 24 ? 48 89 4C 24 ? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ? ? ? ? 48 81 EC 10 03 00 00"
+      ]
+    },
+    {
+      "name": "inv_set_expand_slots",
+      "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 41 18 41 0F B7 F1 8B 49 20 48 8B FA 4C 8D 14 C8 49 3B C2 74 13 48 8B 18 66 44 39 43 10",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_InvSetExpandSlots: TU 2.02.00 verified (unique @ 0x1420801E0): prologue + bucket-loop head. It is the only function in the image writing +0x16, +0x1A and +0x14 in sequence; exactly 2 E8 callers image-wide (0x140b3f50d, 0x142a8e384).",
+      "alts": [
+        "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 41 18 41 0F B7 F1 8B 49 20 48 8B FA 4C 8D 14 C8",
+        "48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8B 41 18 41 0F B7 E9 8B 49 20",
+        "48 89 5C 24 ?? 56 48 83 EC 20 48 8B 41 ?? 48 8B F2 8B 49",
+        "48 89 5C 24 ? 56 48 83 EC 20 48 8B 41 ? 48 8B F2 8B 49"
+      ]
+    },
+    {
+      "name": "inv_set_expand_slots_bad20202",
+      "pattern": "48 89 5C 24 ?? 56 48 83 EC 20 48 8B 41 48 48 8B F2 48 8B D9",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_InvSetExpandSlots_Bad20202: it installed a detour on the wrong target and left the real setter unhooked - the actual root cause of the 2.02 \"engine re-stamps vanilla\" symptom. Kept only as a reference/warning."
+    },
+    {
+      "name": "just_core",
+      "pattern": "48 8B C4 55 41 56 48 81 EC ?? ?? ?? ?? C5 FC 10 89",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_JustCore: replacement was found that is byte-distinguishable (30 generic \"vmovups xmm1,[rcx+0xB8]\" sites share the old body anchor). The sig is ALSO unreferenced by any .cpp in this mod - left as documentation.",
+      "alts": [
+        "48 8B C4 55 41 56 48 81 EC ?? ?? ?? ?? 44 0F 29",
+        "48 8B C4 55 41 56 48 81 EC ?? ?? 00 00 44 0F 29 40 ?? 45 32 DB"
+      ]
+    },
+    {
+      "name": "just_window_eval",
+      "pattern": "48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 98 FD FF FF 48 81 EC 30 03 00 00",
+      "resolve": "match",
+      "note": "[TU 2.04 / 1.0.0.3446 pattern; older kept in alts] Trinity v2.00-update kSig_JustWindowEval: guard event (enemy stagger + counter window); the evade site reads a window byte from outWindows. Forcing return 1 + *outWindows=true promotes a normal guard/dodge into a native perfect parry/evade with counters.",
+      "alts": [
+        "48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 D8 FD FF FF",
+        "48 8B C4 41 55 41 56 41 57 48 83 EC 70 C5 78 29 40 A8 48 89 58 08 4C 8D 2D ? ? ? ? 48 89 68 10 41 B8 02 00 00 00 44 39 05 ? ? ? ? 4C 8B FA 48 89 70 18 4C 8B F1"
+      ]
+    },
+    {
+      "name": "loc_string_get",
+      "pattern": "8B 41 18 48 8B 0D ? ? ? ? 3B 41 60 72 08 48 8D 05 ? ? ? ? C3 48 03 41 58 C3",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_LocStringGet: `mov rax, cs:<locMgr>` sits at +0x03 (7-byte instruction). 1.17.00/1.18.x note: this getter was recompiled across updates. Localisation is optional; inventory falls back to prettified engine keys.",
+      "alts": [
+        "8B 51 10 48 8B 05 ?? ?? ?? ?? 48 8B 48 08",
+        "48 8B 05 ?? ?? ?? ?? 48 8B 48 08 3B 51 08",
+        "8B 41 10 48 8B 05 ?? ?? ?? ?? 48 8B 48 08",
+        "8B 51 10 48 8B 05 ? ? ? ? 48 8B 48 08 3B 51 08 72 08 48 8D 05 ? ? ? ? C3 48 8B C2 48 03 01 C3"
+      ]
+    },
+    {
+      "name": "loco_stepper",
+      "pattern": "48 8B C4 48 89 58 10 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 A8 F7 FF FF 48 81 EC 20 09 00 00 C5 F8 29 70 B8",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_LocoStepper: (lea rbp,[rax-798h]; sub rsp,860h). The frame displacements are what make it unique - 6 same-shaped functions match if they are wildcarded. TU 2.01+ LocoStepper: sub-step driver @ 0x1435C1EE0 (unique match)",
+      "alts": [
+        "48 8B C4 48 89 58 10 44 88 48 20 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 68 F8 FF FF 48 81 EC 60 08 00 00 C5 F8 29 70",
+        "48 8B C4 48 89 58 10 44 88 48 20 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 68 F8 FF FF 48 81 EC 60 08 00 00"
+      ]
+    },
+    {
+      "name": "marker_pattern",
+      "pattern": "C5 FB 10 07 C5 FB 11 02 8B 47 08 89 42 08",
+      "resolve": "match",
+      "note": "Trinity kSig_MarkerPattern: map marker position copy."
+    },
+    {
+      "name": "marker_player",
+      "pattern": "48 8B 07 C5 F8 11 88 B0 01 00 00",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_MarkerPlayer: (players.front()+3 .. +11) are byte-identical to TU 2.01, so the hook contract and rax capture are unchanged. Old (TU 2.01, FAIL on 2.02): \"48 8B 06 C5 F8 11 88 B0 01 00 00\"",
+      "alts": [
+        "48 8B 06 C5 F8 11 88 B0 01 00 00"
+      ]
+    },
+    {
+      "name": "marker_protection",
+      "pattern": "C6 80 58 04 00 00 01 48 8D 55",
+      "resolve": "match",
+      "note": "OBSOLETE: 0 hits since 2.02; hook kExpected never matches - keep gated off",
+      "alts": [
+        "48 8B 46 08 48 89 F1"
+      ]
+    },
+    {
+      "name": "move_update",
+      "pattern": "48 8B C4 4C 89 48 ? 48 89 50 ? 55 41 56",
+      "resolve": "match",
+      "note": "Trinity kSig_MoveUpdate."
+    },
+    {
+      "name": "resize_socket_vector_tu201",
+      "pattern": "48 89 5C 24 18 56 48 83 EC 20 8B F2 48 8B D9 3B 51 0C 77 0D 32 C0 48 8B 5C 24 40 48 83 C4 20 5E C3",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_ResizeSocketVector_TU201: unique sig is NOT derivable statically. This sig is currently unused by any .cpp (the TU-update mod resolves sockets via EquipEffectRefresh), and any future consumer must disambiguate via a caller-side anchor."
+    },
+    {
+      "name": "set_destination_marker_dispatcher",
+      "pattern": "C6 44 24 28 0C FF 90 ?? ?? 00 00 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B D6 48 8B C8 E8",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_SetDestinationMarker_Dispatcher: Unique dispatcher where the game routes the user's destination marker (type 0x0C) into SetDestinationMarker"
+    },
+    {
+      "name": "set_destination_marker_fn",
+      "pattern": "48 89 5C 24 10 57 48 83 EC 20 C5 FA 10 81 E0 00 00 00",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_SetDestinationMarker_Fn: Native SetDestinationMarker hook (sub_140D63C90, TU 2.01+ and legacy) Directly intercepts and reads authoritative world map destination pin coordinates: [rcx + 0xE0] = X, [rcx + 0xE4] = Y, [rcx + 0xE8] = Z, [rcx + 0x1EF]"
+    },
+    {
+      "name": "set_destination_marker_legacy",
+      "pattern": "48 83 79 28 00 C5 FB 10 02 C5 FB 11 81 E0 00 00 00 8B 42 08 89 81 E8 00 00 00",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_SetDestinationMarker_Legacy | NEVER ALLOW: mid-function site on 2.04, a function detour there crashes"
+    },
+    {
+      "name": "stat_commit",
+      "pattern": "66 44 89 4C 24 20 48 89 54 24 10 53 55 56 57 41 56 48 83 EC 40 BE ?? ?? ?? ?? 33 35 ?? ?? ?? ?? 4C 8D 34 31 48 89 CF 48 8B 49 20",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_StatCommit: the whole committed image, so that is fine. Prologue: mov [rsp+10],rbx; push rbp/rsi/rdi; sub rsp,20; mov rbx,[rcx+18]; movzx ebp,r9w; TU 2.01+ pa_StatCommit (IDB sub_14C4E6A80): unique match.",
+      "alts": [
+        "66 44 89 4C 24 20 48 89 54 24 10 53 55 56 57 41 56 48 83 EC 40 4C 8D 71 18 48 89 CF 48 8B 49 20",
+        "48 89 5C 24 10 55 56 57 48 83 EC 20 48 8B 59 18 41 0F B7 E9 48 03 59 20 48 89 D6 48 89 CF 4C 39 C3"
+      ]
+    },
+    {
+      "name": "table_resolver_prologue",
+      "pattern": "4C 8B DC 49 89 5B 08 49 89 6B 18 49 89 73 20 57 41 56 41 57 48 83 EC 60 8B FA 48 8B 1D",
+      "resolve": "match",
+      "note": "Trinity kSig_TableResolverPrologue: 16-bit-key *info table resolvers share this prologue. | TU 2.04 prologue, multi by design"
+    },
+    {
+      "name": "tod_engine_global",
+      "pattern": "83 3D ?? ?? ?? ?? FF 75 ?? 48 89 1D ?? ?? ?? ?? 48 89 3D ?? ?? ?? ?? 44 89",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_TodEngineGlobal: dword_648F680 == -1 check that precedes it: cmp cs:dword_648F680, -1 ; jnz ; mov cs:qword_648F688, rbx ; mov cs:.., rdi The engine global = RIP target of that first `mov cs:<g>, rbx` store.",
+      "alts": [
+        "83 3D ?? ?? ?? ?? FF 75 1B 48 89 1D ?? ?? ?? ?? 48 89 3D ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8"
+      ]
+    },
+    {
+      "name": "tr_item_value_ctor",
+      "pattern": "48 89 5C 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 4C 8B FA 4C 8B F1 48 C7 01 FF FF FF FF 0F B7 02 66 89 41 08",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_TrItemValueCtor: TrItemValue ctor (TU 2.01 verified @ 0x14234F210): void f(itemVal, u16* typeId, i64 qty). Self-contained - fills subtype/durability/flags/sub-lists from the item",
+      "alts": [
+        "48 89 5C 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 4C 8B F2 4C 8B E1 48 C7 01 FF FF FF FF 0F B7 02 66 89 41 08",
+        "48 89 5C 24 ? 48 89 4C 24 ? 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60 4C 8B EA 48 8B F1 48 C7 01 FF FF FF FF 0F B7 02 66 89 41 08"
+      ]
+    },
+    {
+      "name": "travel_to_node",
+      "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 4C 24 08 55 57 41 54 41 56 41 57 48 8D AC 24 70 FE FF FF 48 81 EC 90 02 00 00 41 8B F9 45 8B F8 8B F2 33 DB",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_TravelToNode: so we pass nullptr. It validates nodeIndex < nodeCount then triggers travel. char sub_505140(void* /*ignored*/, int sceneId, unsigned nodeIndex) TU 2.03.00 Fast Travel trigger (unique match @ 0x1406550b0):",
+      "alts": [
+        "48 89 5C 24 10 48 89 4C 24 08 55 56 41 54 41 56 41 57 48 8D AC 24 70 FE FF FF 48 81 EC 90 02 00 00 41 8B D9 45 8B E0 8B F2 45 85 C9",
+        "48 89 5C 24 18 89 54 24 10 48 89 4C 24 08 55 56 57 41 56 41 57 48 8D AC 24 50 FE FF FF 48 81 EC B0 02 00 00 41 8B F9 45 8B F8 33 DB 45 85 C9",
+        "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 48 89 4C 24 08 55 57 41 56 48 8D 6C 24 B9 48 81 EC B0 00 00 00 41 8B F0 33 DB 83 FA FF",
+        "48 89 5C 24 18 89 54 24 10 48 89 4C 24 08 55 56 57 48 8D 6C 24 B9 48 81 EC B0 00 00 00 41 8B F8 33 DB 83 FA FF",
+        "48 8B C4 48 89 58 18 89 50 10 48 89 48 08 57 48 81 EC 80 00 00 00"
+      ]
+    },
+    {
+      "name": "weather_dust",
+      "pattern": "48 8B 41 60 41 B8 48 00 00 00 48 85 C0 41 B9 60 01 00 00 48 8D 50 20 B8 D4 01 00 00",
+      "resolve": "match",
+      "note": "[TU 2.04 / 1.0.0.3446 pattern; older kept in alts] Trinity kSig_WeatherDust.",
+      "alts": [
+        "48 8B 41 ?? 41 B8 40 00 00 00 48 85 C0 41 B9 60 01 00 00 48 8D 50 18 B8 CC 01 00 00 49 0F 44 D0"
+      ]
+    },
+    {
+      "name": "weather_rain",
+      "pattern": "48 8B 51 60 4C 8B D1 48 85 D2 B9 48 00 00 00 48 8D 42 20 48 0F 44 C1 41 80 7A 31 00 4C 8B 08 4D 8D 81 70 01 00 00",
+      "resolve": "match",
+      "note": "[TU 2.04 / 1.0.0.3446 pattern; older kept in alts] Trinity kSig_WeatherRain.",
+      "alts": [
+        "48 8B 51 ?? 4C 8B D1 48 85 D2 B9 40 00 00 00 48 8D 42 18 48 0F 44 C1 41 80 7A 31 00 4C 8B 08 4D 8D 81 6C 01 00 00"
+      ]
+    },
+    {
+      "name": "weather_snow",
+      "pattern": "48 8B 51 60 4C 8B D1 48 85 D2 B9 48 00 00 00 48 8D 42 20 48 0F 44 C1 41 80 7A 31 00 4C 8B 08 4D 8D 81 6C 01 00 00",
+      "resolve": "match",
+      "note": "[TU 2.04 / 1.0.0.3446 pattern; older kept in alts] Trinity kSig_WeatherSnow.",
+      "alts": [
+        "48 8B 51 ?? 4C 8B D1 48 85 D2 B9 40 00 00 00 48 8D 42 18 48 0F 44 C1 41 80 7A 31 00 4C 8B 08 4D 8D 81 68 01 00 00"
+      ]
+    },
+    {
+      "name": "wind_pack",
+      "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B 01 48 8B D9 48 85 C0 48 8B FA B9 40 00 00 00 4C 8D 40 18 4C 0F 44 C1",
+      "resolve": "match",
+      "note": "Trinity v2.00-update kSig_WindPack: TU 2.01+ WindPack (unique match @ 0x143CC9B10)",
+      "alts": [
+        "48 89 5C 24 08 57 48 83 EC 30 48 8B 01 48 8B D9 48 85 C0 48 8B FA B9 40 00 00 00 4C 8D 40 18 4C 0F 44 C1"
+      ]
+    },
+    {
+      "name": "knowledge_is_learned",
+      "pattern": "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 41 8B F0 48 8B DA 48 8B F9 48 8B 41 08 48 8D 50 08 33 C9 48 85 C0 48 0F 44 D1 48 8B 12 48 8D 4C 24 30 E8 ?? ?? ?? ?? 90 0F B7 03 48 8D 0C 40 48 8B 47 18 8B 14 C8 3B D6 0F 9D C3",
+      "resolve": "match",
+      "note": "2.04.03: IsLearned(ServerKnowledgeActorComponent*, u16* knowledgeIndex, int minLevel) -> comp+0x18[idx*24].level >= minLevel. 85 callers (quest ConditionData_CheckKnowledge slot21 game+0x24258A0, gimmick game+0x246ABC0, script Knowledge_isLearnedKnowledgeByKey game+0x193F780)."
+    },
+    {
+      "name": "knowledge_info_mgr_ref",
+      "pattern": "57 48 83 EC 20 48 8B 3A 4C 8B 1D ?? ?? ?? ?? 48 8B 71 08 44 8B 4F 04 41 83 7B 6C",
+      "resolve": "match",
+      "note": "2.04.03: mov r11,[rip+KnowledgeInfoManager*] at +8 (game+0x71B6C10). Manager +0x08 count, +0x58 row ptr per knowledge index."
+    },
+    {
+      "name": "knowledge_group_mgr_ref",
+      "pattern": "48 8D 54 24 48 48 8B 09 E8 ?? ?? ?? ?? 4C 8B 0D ?? ?? ?? ?? 41 39 59 6C 74 ?? 45 8B 41 68 45 85 C0 74 ?? 33 D2 8B 4C 24 48",
+      "resolve": "match",
+      "note": "2.04.03: mov r9,[rip+KnowledgeGroupInfoManager*] at +13 (game+0x71BCB28). Group row +0 name wrapper, +0x20 title loc."
+    }
+  ]
+}

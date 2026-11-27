@@ -1,0 +1,43 @@
+Crimson Desert Trainer 1.0.0 beta - install
+==========================================
+
+Single player only. Personal use. Made for the Steam version of Crimson Desert.
+This is a BETA - the first public version. If something does not work for you, report it on the
+Nexus page (Bugs tab) or the RipXic Mods Discord: https://discord.gg/ZwrWMdJfFW
+
+Install
+1. In Steam right-click Crimson Desert > Manage > Browse local files.
+2. Open the bin64 folder (the folder with CrimsonDesert.exe in it).
+3. Copy xinput1_4.dll AND the CrimsonTrainer folder from this zip into that folder.
+4. Start the game from Steam as usual. The game loads the trainer by itself - there is nothing
+   else to run. When you are in the world the game shows "Trainer ready - press INSERT to open it".
+5. In game press INSERT to open or close the trainer (controller: LB + D-pad Down).
+
+Back up your saves first: options that change your character (items, skills, mounts, forge)
+end up in your save because the game saves them itself. The trainer also copies your saves to
+CrimsonTrainer\backups\ every time the game starts.
+Saves: %LOCALAPPDATA%\Pearl Abyss\CD\save
+
+Uninstall: close the game and delete xinput1_4.dll and the CrimsonTrainer folder from bin64.
+Play without the trainer for a while: rename xinput1_4.dll to xinput1_4.dll.off (rename it back later).
+
+Other mods
+- The trainer's xinput1_4.dll also loads your other mods, the way ASI loaders do: *.asi files in
+  bin64, bin64\scripts and bin64\plugins, and *.dll files in bin64\mods (in alphabetical order).
+- Already have an xinput1_4.dll in bin64 (from another mod)? Don't overwrite it: rename yours to
+  xinput1_4_chain.dll first, then copy the trainer's xinput1_4.dll. Both are loaded, and
+  controller calls go through xinput1_4_chain.dll.
+- ASI loaders that use another file name (winmm.dll, dinput8.dll, version.dll, ...) keep working
+  next to the trainer - nothing to do.
+- CrimsonTrainer\loaded_mods.log lists what was loaded at the last game start.
+
+xinput1_4.dll passes every controller call on to Windows' own xinput1_4.dll, so your controller
+works as before. No game file is changed.
+
+After a game update the trainer checks the new game version by itself when the game starts:
+options it can confirm stay on, the others wait for a trainer update (Info page).
+
+Something not working? See CrimsonTrainer\README.txt.
+
+Official download: https://www.nexusmods.com/crimsondesert/mods/4558
+Source code: https://github.com/RipXic/CrimsonDesertTrainer

@@ -1,0 +1,17 @@
+LIBRARY xinput1_4
+EXPORTS
+    XInputGetState=p_XInputGetState                         @2
+    XInputSetState=p_XInputSetState                         @3
+    XInputGetCapabilities=p_XInputGetCapabilities           @4
+    XInputEnable=p_XInputEnable                             @5
+    XInputGetBatteryInformation=p_XInputGetBatteryInformation @7
+    XInputGetKeystroke=p_XInputGetKeystroke                 @8
+    XInputGetAudioDeviceIds=p_XInputGetAudioDeviceIds       @10
+    p_Ord100                                                @100 NONAME
+    p_Ord101                                                @101 NONAME
+    p_Ord102                                                @102 NONAME
+    p_Ord103                                                @103 NONAME
+    p_Ord104                                                @104 NONAME
+    p_Ord108                                                @108 NONAME
+    p_Ord109                                                @109 NONAME
+    CrimsonTrainerProxy=p_CrimsonTrainerProxy

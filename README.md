@@ -1,0 +1,90 @@
+# Crimson Desert Trainer — source
+
+[![Discord: RipXic Mods](https://img.shields.io/badge/Discord-RipXic%20Mods-5865F2?logo=discord&logoColor=white)](https://discord.gg/ZwrWMdJfFW)
+[![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-Crimson%20Desert%20Trainer-DA8E35)](https://www.nexusmods.com/crimsondesert/mods/4558)
+[![Latest release](https://img.shields.io/github/v/release/RipXic/CrimsonDesertTrainer?label=latest)](https://github.com/RipXic/CrimsonDesertTrainer/releases/latest)
+
+Source code of **Crimson Desert Trainer 1.0.0 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.06.00 /
+build 1.0.0.3840). This is exactly the code of the release on Nexus Mods: `xinput1_4.dll` (the loader) and `native.dll`
+(the trainer).
+
+Single-player only. Fan-made, not affiliated with Pearl Abyss.
+
+> **Beta.** The first public version. If something does not work for you, open a report on the Nexus page (Bugs tab) or
+> on the Discord - the trainer's **Info > Create trainer report** makes a report you can attach.
+
+## Community
+Questions, bug reports, feature ideas and update news: join the **[RipXic Mods Discord](https://discord.gg/ZwrWMdJfFW)**.
+Pick the **Mod Updates** role there to get a ping for every new version.
+
+## Download
+- **Nexus Mods:** https://www.nexusmods.com/crimsondesert/mods/4558
+- **GitHub releases** (the same zips as on Nexus):
+
+| Version | Game version | Release | SHA-256 of the zip |
+|---|---|---|---|
+| **1.0.0 beta** (latest) | 2.06.00 (1.0.0.3840) | [v1.0.0](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.0) | `c9eb7eccb1701e204e175d6a68afecc65bd0bd6cf776a4e6289e6a5e31a84190` |
+
+Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.0.zip` in PowerShell.
+
+## Features
+| Page | What it does |
+| --- | --- |
+| Player | God mode, infinite stamina / spirit / mount stamina, no fall damage, infinite durability, health regen, no bounty, trust multiplier and max trust, no item cooldowns, no guard tackle, break free |
+| Movement | Super run, super jump, free flight, true flight, glide flight, mount speed, mount-only god mode, no mount summon cooldown, bigger stable / pet limits, mount fast leveling, ride the dragon / mounts in town (experimental) |
+| Combat | One-hit kill, damage dealt / taken, easy and always perfect parry / evade, auto parry, auto counter, counter unblockables, bow snap to target, super invisibility, ghost mode |
+| World | Game speed, freeze / set time of day, finish or shorten camp missions, weather presets, rain / snow / dust, wind, clouds, fog |
+| Travel | Teleport to the map marker, bookmarks, Abyss Nexus travel to anywhere |
+| Inventory | Silver and camp currency, items don't decrease, add any item, sealed artifacts, restore lost quest items, merge stacks, bigger storage and stacks |
+| Items | Item catalog with the game's own icons, your items, add items, forge, blessings, custom items, pets, dye |
+| Skills | Lend skills you have not learned yet (the real skill tree and your save stay unchanged) |
+| Appearance | Live Transmog |
+| Camp | Greymane camp resources |
+| Guard | Save backups and the game's save-error guard |
+| Info | Trainer and game version, which options work on your game version, trainer report |
+
+## What the files do
+- **xinput1_4.dll** (`proxy/xinput_proxy.cpp`): copied with the `CrimsonTrainer` folder into the game's `bin64` folder (see
+  INSTALL.txt). The game imports `xinput1_4.dll` and Windows looks for it in the game's own folder first. It passes every
+  controller call on, unchanged, to Windows' own `xinput1_4.dll` (System32) - or to `xinput1_4_chain.dll` if you kept another
+  mod's - loads other mods (`*.asi` in `bin64`, `bin64\scripts`, `bin64\plugins`, `*.dll` in `bin64\mods`) and loads
+  `CrimsonTrainer\native.dll`, only inside `CrimsonDesert.exe`. No separate program runs and nothing is injected from outside.
+- **native.dll** (`src/`) draws the INSERT panel with Dear ImGui over the game's DirectX 12 swapchain and applies the cheats
+  through the game's own engine objects and functions, hooked with MinHook. The engine layer (`src/trinity/`) is ported from
+  Trinity (see credits). After a game update it checks the new version at start (`src/heal.cpp`): options it can confirm
+  stay on, the others wait for a trainer update.
+- It makes no network connections and changes no game files. Everything it writes stays in its own folder (`trainer.log`,
+  `logs\`, `backups\` with save copies, `config.json` and the other option files).
+
+## Build
+Requirements: Windows 10/11 x64, Visual Studio 2022 or newer with **Desktop development with C++**, Python 3 for packaging.
+
+```
+build.bat
+python package.py 1.0.0
+```
+`build.bat` builds `bin\native.dll` and `bin\xinput1_4.dll`. `package.py` puts them with `data\` (the panel layout, signatures,
+skin) into `release\package\` and zips it as `release\CrimsonDesertTrainer_1.0.0.zip` - the same layout as the download.
+
+## Credits
+- **[Trinity](https://github.com/XeTrinityz/Trinity)** by XeTrinityz (MIT), with the vTweak work of
+  [ReXooGen / Lian](https://github.com/ReXooGen/Trinity): the engine layer and the DirectX 12 overlay are ported from it.
+  Trinity credits Orcax1399, Gugi96 and slingblade2047 for research and compatibility work.
+- **tkhquang** ([CrimsonDesertTools](https://github.com/tkhquang/CrimsonDesertTools)): the research notes behind the
+  transmog part swap.
+
+## Third-party code (in `third_party/`, each under its own license)
+- [Dear ImGui](https://github.com/ocornut/imgui) 1.91.9b — MIT
+- [MinHook](https://github.com/TsudaKageyu/minhook) — BSD 2-Clause
+- [nlohmann/json](https://github.com/nlohmann/json) — MIT
+- [stb_image_write](https://github.com/nothings/stb) — public domain / MIT
+- Trinity (`src/trinity/` and the files marked "Ported from Trinity") — MIT, `third_party/Trinity-LICENSE.txt`
+
+Full texts: [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+## License
+**Source-available, not open source.** You may read the code and build it for your own single-player use.
+You may **not** redistribute, re-upload, fork-and-release, sell, or reuse the code or builds without written permission,
+and you may **not** use this code to train or build datasets for AI / machine-learning models or to make AI-generated copies of it.
+Full terms: [LICENSE](LICENSE). Third-party code keeps its own licenses (MIT / BSD 2-Clause / public domain).
+Official download: https://www.nexusmods.com/crimsondesert/mods/4558
