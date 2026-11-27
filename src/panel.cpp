@@ -16,7 +16,7 @@
 // dev build: PANEL.PUBLIC_LOOK draws the panel exactly like the public build (screenshots for the release page)
 static bool g_pubLook = false;
 #define PUB_LOOK (WB_PUBLIC || g_pubLook)
-#define kLastPageName (PUB_LOOK ? "Info" : "Bridge")
+#define kLastPageName "Settings"   // was Info (public) / Bridge (dev): language, panel key, display, look, about
 #include "ui_kit.h"
 #include "trinity/gui/icons.h"   // painted skin pieces: DrawItemIcon("skin:...")
 #include <fstream>
@@ -54,10 +54,13 @@ struct Item {
     bool live_ok = false;
 };
 struct Section { std::string name; std::vector<Item> items; };
-struct Tab { std::string name; std::vector<Section> sections; };
+struct Tab { std::string name; std::vector<Section> sections; bool settings = false; };   // settings: drawn on the Settings page, not listed
 
 static std::recursive_mutex g_mtx;
 static std::vector<Tab> g_tabs;
+// panel.json tabs marked "settings": true sit at the end of g_tabs and are drawn on the Settings page instead of being
+// listed. Pages = the listed tabs, then Items, Skills, Camp, Guard, Settings.
+static int vis_tabs() { int n = 0; for (auto& t : g_tabs) if (!t.settings) ++n; return n; }
 static std::string g_title = "CRIMSON BRIDGE";
 static std::string g_load_msg;
 static int g_tab = 0;
@@ -355,7 +358,8 @@ json panel_reload() {
     g_title = j.value("title", "CRIMSON BRIDGE");
     if (PUB_LOOK) g_title = "CRIMSON DESERT TRAINER";   // public release name (panel.json keeps the dev title)
     for (auto& jt : j.value("tabs", json::array())) {
-        Tab t; t.name = jt.value("name", "Tab");
+        if (PUB_LOOK && jt.value("dev", false)) continue;   // dev-only page (Appearance until the real transmog + dye system)
+        Tab t; t.name = jt.value("name", "Tab"); t.settings = jt.value("settings", false);
         for (auto& js : jt.value("sections", json::array())) {
             Section s; s.name = js.value("name", "");
             for (auto& ji : js.value("items", json::array())) {
@@ -375,6 +379,7 @@ json panel_reload() {
                 else if (saved.contains(it.id)) {
                     auto& sv = saved[it.id];
                     it.on = sv.value("on", false); it.lock = sv.value("lock", false); it.val = sv.value("val", it.val);
+                    if (it.id == "run_sprint_min" && it.val == 6.0) it.val = 3.0;   // 1.0.1: the old default boosted only sprinting on game 2.06 (jog ~5 m/s)
                     strcpy_s(it.text, sv.value("text", std::string()).c_str());
                     it.pending_reapply = it.persist && (it.on || it.lock);
                 }
@@ -384,9 +389,10 @@ json panel_reload() {
         }
         tabs.push_back(std::move(t));
     }
+    std::stable_partition(tabs.begin(), tabs.end(), [](const Tab& t) { return !t.settings; });
     g_tabs = std::move(tabs);
     g_reapply_deadline = GetTickCount64() + 20000;
-    if (g_tab >= (int)g_tabs.size() + 5) g_tab = 0;
+    if (g_tab >= vis_tabs() + 5) g_tab = 0;
     item_catalog_load();
     g_load_msg = "Loaded " + std::to_string(count) + " items";
     log("[panel] %s", g_load_msg.c_str());
@@ -496,12 +502,22 @@ static bool toggle_switch(const char* id, bool* v) {
 }
 
 namespace sk { static bool on(); static void section(const char* name); }   // painted skin (below)
+// name of the panel key for texts ("Insert", "F7"...), from the keyboard layout
+std::string panel_key_name() {
+    const int vk = g_cfg.toggle_key;
+    UINT sc = MapVirtualKeyA(vk, MAPVK_VK_TO_VSC);
+    switch (vk) { case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END: case VK_PRIOR: case VK_NEXT:
+                  case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN: sc |= 0x100; break; }   // extended keys
+    char b[64] = {};
+    if (sc && GetKeyNameTextA((LONG)(sc << 16), b, sizeof b) > 0) return b;
+    sprintf_s(b, "key %d", vk); return b;
+}
 static void section_header(const char* name) {
     if (sk::on()) { sk::section(name); return; }
     ImGui::Dummy(ImVec2(0, 4));
     ImGui::PushFont(g_font_bold);
     ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kGoldHi));
-    std::string up = name; std::transform(up.begin(), up.end(), up.begin(), ::toupper);
+    const std::string up = upper_utf8(tr(name));
     ImGui::TextUnformatted(up.c_str());
     ImGui::PopStyleColor(); ImGui::PopFont();
     ImVec2 p = ImGui::GetCursorScreenPos();
@@ -512,8 +528,7 @@ static void section_header(const char* name) {
 
 static bool matches(const Item& it) {
     if (!g_search[0]) return true;
-    std::string a = it.label + " " + it.desc, b = g_search;
-    std::transform(a.begin(), a.end(), a.begin(), ::tolower); std::transform(b.begin(), b.end(), b.begin(), ::tolower);
+    const std::string a = lower_utf8(it.label + " " + it.desc + " " + tr(it.label) + " " + tr(it.desc)), b = lower_utf8(g_search);
     return a.find(b) != std::string::npos;
 }
 
@@ -548,7 +563,7 @@ static void fav_star(const std::string& id) {
     ImVec2 p = ImGui::GetCursorScreenPos(); p.y += (ImGui::GetFrameHeight() - sz) * 0.5f;
     if (ImGui::InvisibleButton("##fav", ImVec2(sz, ImGui::GetFrameHeight()))) set_fav(id, !f);
     bool hov = ImGui::IsItemHovered();
-    if (hov) ImGui::SetTooltip(f ? "Remove from Favorites" : "Add to Favorites");
+    if (hov) ImGui::SetTooltip("%s", f ? tr("Remove from Favorites") : tr("Add to Favorites"));
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 c(p.x + sz * 0.5f, p.y + sz * 0.5f); ImVec2 pts[10];
     for (int i = 0; i < 10; ++i) { float r = (i & 1) ? sz * 0.22f : sz * 0.5f; float a = -1.5707963f + i * 0.6283185f; pts[i] = ImVec2(c.x + cosf(a) * r, c.y + sinf(a) * r); }
@@ -560,14 +575,14 @@ static void draw_item(Item& it);
 static Item* find_item(const std::string& id);
 /* HOME2_2026_11_06 */
 static void home_group(const char* title, const char* text) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kGoldHi)); ImGui::TextUnformatted(title); ImGui::PopStyleColor();
-    ImGui::PushTextWrapPos(0.f); ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kBone)); ImGui::TextWrapped("%s", text); ImGui::PopStyleColor(); ImGui::PopTextWrapPos();
+    ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kGoldHi)); ImGui::TextUnformatted(tr(title)); ImGui::PopStyleColor();
+    ImGui::PushTextWrapPos(0.f); ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kBone)); ImGui::TextWrapped("%s", tr(text)); ImGui::PopStyleColor(); ImGui::PopTextWrapPos();
     ImGui::Dummy(ImVec2(0, S(6)));
 }
 static void draw_home_tab() {
     ImGui::PushTextWrapPos(0.f);
     ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kBone));
-    ImGui::TextWrapped("Welcome to Crimson Desert Trainer, an in-game trainer for Crimson Desert. Everything runs inside the game: open it, flip what you want, and get back to playing. Your saves are backed up automatically before anything that touches them.");
+    ImGui::TextWrapped("%s", tr("Welcome to Crimson Desert Trainer, an in-game trainer for Crimson Desert. Everything runs inside the game: open it, flip what you want, and get back to playing. Your saves are backed up automatically before anything that touches them."));
     ImGui::PopStyleColor(); ImGui::PopTextWrapPos();
     ImGui::Dummy(ImVec2(0, S(6))); ui::gold_rule(.35f); ImGui::Dummy(ImVec2(0, S(6)));
     section_header("What it can do");
@@ -577,26 +592,27 @@ static void draw_home_tab() {
     home_group("World", "Time of day, time freeze, game speed, weather, wind, fog and clouds.");
     home_group("Travel", "Teleport to your map marker or to saved places, and travel through the Abyss Nexus to anywhere.");
     home_group("Inventory, Items & Forge", "Browse and add items, recover lost ones, expand slots, forge your own stats and perks, create custom items, no item cooldowns.");
-    home_group("Transmog & Appearance", "Change the look of any armor piece without losing its stats, hide pieces, save outfits, and dye your gear.");
+    if (!PUB_LOOK) home_group("Transmog & Appearance", "Change the look of any armor piece without losing its stats, hide pieces, save outfits, and dye your gear.");
     home_group("Pets & Mounts", "Add pets and creatures straight to your menus, special mounts and dragons, faster mount growth and full bond.");
     home_group("Skills & Abyss Links", "Borrow skills and set each character's Abyss Links.");
     home_group("Camp", "Camp resources and instant dispatch missions.");
     home_group("Stays working after game updates", "When the game patches, the trainer checks itself at startup and switches back on everything it can verify. Anything it can't verify stays off until it is updated.");
     section_header("Quick tips");
     ImGui::PushTextWrapPos(0.f); ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kBone));
-    ImGui::BulletText("Insert opens and closes the trainer.");
-    ImGui::BulletText("F9 opens the Transmog page.");
-    ImGui::BulletText("Click the star next to any option to pin it to Favorites.");
-    ImGui::BulletText("Hover any option to see what it does.");
+    ImGui::BulletText("%s", tr_msg(panel_key_name() + " opens and closes the trainer.").c_str());
+    if (!PUB_LOOK) ImGui::BulletText("%s", tr("F9 opens the Transmog page."));
+    ImGui::BulletText("%s", tr("Click the star next to any option to pin it to Favorites."));
+    ImGui::BulletText("%s", tr("Hover any option to see what it does."));
     ImGui::PopStyleColor(); ImGui::PopTextWrapPos();
     ImGui::Dummy(ImVec2(0, S(10))); ui::gold_rule(.25f);
-    ImGui::TextDisabled("Crimson Bridge - build %s   |   Crimson Desert %s", __DATE__, game_version().c_str());
+    if (PUB_LOOK) ImGui::TextDisabled(tr("Crimson Desert Trainer %s   |   game %s"), kVersion, game_version().c_str());
+    else ImGui::TextDisabled("Crimson Bridge - build %s   |   Crimson Desert %s", __DATE__, game_version().c_str());
 }
 static void draw_favorites_tab() {
     if (!g_favs_loaded) favs_load();
     int shown = 0;
     for (auto fid : std::vector<std::string>(g_favs)) if (Item* it = find_item(fid)) { ImGui::PushID("fav"); draw_item(*it); ImGui::PopID(); ++shown; }
-    if (!shown) { ImGui::Dummy(ImVec2(0, S(10))); ImGui::TextDisabled("Star any option with the \xE2\x98\x86 to pin it here."); }
+    if (!shown) { ImGui::Dummy(ImVec2(0, S(10))); ImGui::TextDisabled("%s", tr("Star any option with the \xE2\x98\x86 to pin it here.")); }
 }
 json panel_favorites(const json& a) {
     std::lock_guard<std::recursive_mutex> lk(g_mtx);
@@ -670,7 +686,7 @@ static bool host_can_draw() {
     return g_probe_ok;
 }
 static bool on() { if (!g_loaded) load(); return g_ok && !g_classic && host_can_draw(); }
-static std::string upper(std::string s) { std::transform(s.begin(), s.end(), s.begin(), ::toupper); return s; }
+static std::string upper(const std::string& s) { return upper_utf8(s); }
 // text in a font at a pixel size, aligned in [a,b] (ax 0 left .5 centre 1 right), vertically centred
 static void text(ImDrawList* dl, ImFont* f, float px, ImVec2 a, ImVec2 b, ImU32 col, const char* s, float ax = .5f, bool shadow = true) {
     if (!f) f = ImGui::GetFont();
@@ -694,7 +710,7 @@ static void section(const char* name) {
     ImGui::Dummy(ImVec2(0, 8 * K));
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p = ImGui::GetCursorScreenPos(); const float w = ImGui::GetContentRegionAvail().x;
-    const std::string up = upper(name); const float px = 30 * K, tw = text_w(g_font_skin, px, up.c_str());
+    const std::string up = upper(tr(name)); const float px = 30 * K, tw = text_w(g_font_skin, px, up.c_str());
     text(dl, g_font_skin, px, p, ImVec2(p.x + tw, p.y + px * 1.1f), rgb_(kGoldT), up.c_str(), 0.f);
     const float y = p.y + px * .6f;
     dl->AddLine(ImVec2(p.x + tw + 14 * K, y), ImVec2(p.x + w - 8 * K, y), rgb_(kRed, .55f), 2.f * K);
@@ -727,7 +743,7 @@ static void draw_item_skin(Item& it) {
     if (it.type == "text" && !is_mem && !is_cvar) {   // plain note rows: wrapped text, no plate
         ImGui::Dummy(ImVec2(0, 2 * K));
         ImGui::PushStyleColor(ImGuiCol_Text, rgb_(kCreamDim)); ImGui::PushTextWrapPos(0.f);
-        ImGui::TextWrapped("%s", (it.desc.empty() ? it.label : it.label + " - " + it.desc).c_str());
+        ImGui::TextWrapped("%s", (it.desc.empty() ? tr(it.label) : tr(it.label) + " - " + tr(it.desc)).c_str());
         ImGui::PopTextWrapPos(); ImGui::PopStyleColor();
         ImGui::Dummy(ImVec2(0, 4 * K));
         return;
@@ -745,14 +761,14 @@ static void draw_item_skin(Item& it) {
     ImGui::SetCursorScreenPos(ImVec2(sc.x - 22 * K, p0.y));
     if (ImGui::InvisibleButton("##fav", ImVec2(44 * K, rowh))) set_fav(it.id, !fav);
     const bool shov = ImGui::IsItemHovered();
-    if (shov) ImGui::SetTooltip(fav ? "Remove from Favorites" : "Add to Favorites");
+    if (shov) ImGui::SetTooltip("%s", fav ? tr("Remove from Favorites") : tr("Add to Favorites"));
     star(dl, sc, sr, fav, fav ? rgb_(kGoldT) : shov ? rgb_(kCream) : rgb_(kCreamDim, .7f));
     // hotkey badge (panel.json "hotkey": "F5")
     float right = p1.x - pad;
     if (!it.hotkey.empty()) {
         const ImVec2 bsz = size("badge"); const ImVec2 ba(right - bsz.x, cy - bsz.y * .5f), bb(right, cy + bsz.y * .5f);
         draw(dl, "badge", ba, bb);
-        const std::string pre = g_lay.value("badge_prefix", std::string("Hotkey:")) + " " + it.hotkey;
+        const std::string pre = tr(g_lay.value("badge_prefix", std::string("Hotkey:"))) + " " + it.hotkey;
         text(dl, g_font_skin, 24 * K, ImVec2(ba.x + 8 * K, ba.y), ImVec2(bb.x - 8 * K, bb.y), rgb_(kCream), pre.c_str());
         right = ba.x - 14 * K;
     }
@@ -766,7 +782,7 @@ static void draw_item_skin(Item& it) {
         draw(dl, it.on ? "check_on" : "check_off", ca, ImVec2(ca.x + cs.x, ca.y + cs.y), hov ? IM_COL32(255, 255, 255, 255) : IM_COL32(235, 235, 235, 255));
         ctrl_l = ca.x; lit = it.on;
     } else if (it.type == "button") {
-        const std::string cap = upper(a.value("button", std::string("Run")));
+        const std::string cap = upper(tr(a.value("button", std::string("Run"))));
         const ImVec2 bs(std::max(size("button").x * .8f, text_w(g_font_skin, 26 * K, cap.c_str()) + 48 * K), size("button").y * .92f);
         ctrl_l = right - bs.x;
         ImGui::SetCursorScreenPos(ImVec2(ctrl_l, cy - bs.y * .5f));
@@ -801,7 +817,7 @@ static void draw_item_skin(Item& it) {
                 double v = it.val, mn = it.minv, mx = it.maxv;
                 if (ImGui::DragScalar("##v", ImGuiDataType_Double, &v, speed, &mn, &mx, stp < 0.1 ? "%.3f" : "%.2f", ImGuiSliderFlags_AlwaysClamp)) { it.val = v; changed = true; }
             }
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%sDrag or double-click to type. Arrows: step %g", it.desc.empty() ? "" : (it.desc + "\n").c_str(), stp);
+            if (ImGui::IsItemHovered()) { char sb[32]; sprintf_s(sb, "%g", stp); ImGui::SetTooltip("%s%s", it.desc.empty() ? "" : (tr(it.desc) + "\n").c_str(), tr_msg(std::string("Drag or double-click to type. Arrows: step ") + sb).c_str()); }
             ImGui::PopFont();
         }
         if (changed) { it.val = std::clamp(it.val, it.minv, it.maxv); apply(it, "value"); save_state(); }
@@ -809,8 +825,8 @@ static void draw_item_skin(Item& it) {
             const ImVec2 ls(58 * K, fs.y * .82f);
             ctrl_l = fa.x - 10 * K - ls.x;
             ImGui::SetCursorScreenPos(ImVec2(ctrl_l, cy - ls.y * .5f));
-            if (plate_button("##lock", "badge", "LOCK", ls, it.lock ? rgb_(kRedHi) : rgb_(kCreamDim))) { it.lock = !it.lock; save_state(); }
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip(it.lock ? "Locked: the value is held every tick" : "Lock this value");
+            if (plate_button("##lock", "badge", tr("LOCK"), ls, it.lock ? rgb_(kRedHi) : rgb_(kCreamDim))) { it.lock = !it.lock; save_state(); }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", it.lock ? tr("Locked: the value is held every tick") : tr("Lock this value"));
             lit = it.lock;
         }
     } else if (it.type == "input" || it.type == "select" || it.type == "text") {
@@ -830,16 +846,16 @@ static void draw_item_skin(Item& it) {
             ImGui::SetCursorScreenPos(ImVec2(fa.x + 12 * K, cy - ImGui::GetFrameHeight() * .5f));
             ImGui::SetNextItemWidth(fs.x - 24 * K);
             if (it.type == "select") {
-                if (ImGui::BeginCombo("##sel", it.text, ImGuiComboFlags_HeightLarge)) {
+                if (ImGui::BeginCombo("##sel", tr(it.text), ImGuiComboFlags_HeightLarge)) {
                     static char filter[64] = {};
                     if (ImGui::IsWindowAppearing()) { filter[0] = 0; ImGui::SetKeyboardFocusHere(); }
                     ImGui::SetNextItemWidth(-1);
-                    ImGui::InputTextWithHint("##flt", "filter...", filter, sizeof filter);
-                    std::string f = filter; std::transform(f.begin(), f.end(), f.begin(), ::tolower);
+                    ImGui::InputTextWithHint("##flt", tr("filter..."), filter, sizeof filter);
+                    const std::string f = lower_utf8(filter);
                     for (auto& o : it.options) {
-                        std::string lo = o; std::transform(lo.begin(), lo.end(), lo.begin(), ::tolower);
+                        const std::string lo = lower_utf8(o + " " + tr(o));
                         if (!f.empty() && lo.find(f) == std::string::npos) continue;
-                        if (ImGui::Selectable(o.c_str(), o == it.text)) { strcpy_s(it.text, o.c_str()); save_state(); }
+                        if (ImGui::Selectable((std::string(tr(o)) + "##" + o).c_str(), o == it.text)) { strcpy_s(it.text, o.c_str()); save_state(); }
                     }
                     ImGui::EndCombo();
                 }
@@ -847,7 +863,7 @@ static void draw_item_skin(Item& it) {
                 const bool enter = ImGui::InputText("##t", it.text, sizeof it.text, ImGuiInputTextFlags_EnterReturnsTrue);
                 ImGui::PopFont();
                 ImGui::SetCursorScreenPos(ImVec2(fb.x + 8 * K, cy - size("button").y * .45f));
-                if (plate_button("##go", "button", "GO", ImVec2(go - 8 * K, size("button").y * .9f), rgb_(kCream)) || enter) {
+                if (plate_button("##go", "button", tr("GO"), ImVec2(go - 8 * K, size("button").y * .9f), rgb_(kCream)) || enter) {
                     json a2 = a; std::string cmd = a.value("cmd", "{text}"); size_t pp = cmd.find("{text}");
                     if (pp != std::string::npos) cmd.replace(pp, 6, it.text);
                     a2["cmd"] = cmd; std::string err; run_action(it, a2, "press", err); it.last_err = err; save_state();
@@ -864,7 +880,7 @@ static void draw_item_skin(Item& it) {
         const ImU32 lc = rgb_(kCream);
         // long labels: shrink to 80 %, then cut with "..." (full text in the tooltip)
         const float avail = std::max(10.f, lb.x - la.x), base = it.last_err.empty() ? 31 * K : 29 * K;
-        float px = base; std::string shown = it.label; bool cut = false;
+        float px = base; std::string shown = tr(it.label.c_str()); bool cut = false;
         {   float tw = text_w(g_font_skin, px, shown.c_str());
             if (tw > avail) { px = std::max(base * .8f, px * avail / tw); tw = text_w(g_font_skin, px, shown.c_str()); }
             if (tw > avail) {
@@ -876,12 +892,12 @@ static void draw_item_skin(Item& it) {
         if (it.last_err.empty()) text(dl, g_font_skin, px, la, lb, lc, shown.c_str(), 0.f);
         else {
             text(dl, g_font_skin, px, ImVec2(la.x, p0.y + 4 * K), ImVec2(lb.x, cy + 2 * K), lc, shown.c_str(), 0.f);
-            text(dl, g_font_body, ImGui::GetFontSize() * .9f, ImVec2(la.x, cy), ImVec2(lb.x, p1.y - 6 * K), rgb_(0xFF6A5A), ("! " + it.last_err).c_str(), 0.f);
+            text(dl, g_font_body, ImGui::GetFontSize() * .9f, ImVec2(la.x, cy), ImVec2(lb.x, p1.y - 6 * K), rgb_(0xFF6A5A), ("! " + tr_msg(it.last_err)).c_str(), 0.f);
         }
         dl->PopClipRect();
         if (ImGui::IsMouseHoveringRect(la, lb) && (cut || !it.desc.empty() || !it.last_err.empty()))
-            ImGui::SetTooltip("%s%s%s%s%s", cut ? it.label.c_str() : "", cut && !it.desc.empty() ? "\n" : "", it.desc.c_str(),
-                              (cut || !it.desc.empty()) && !it.last_err.empty() ? "\n" : "", it.last_err.c_str()); }
+            ImGui::SetTooltip("%s%s%s%s%s", cut ? tr(it.label.c_str()) : "", cut && !it.desc.empty() ? "\n" : "", tr(it.desc.c_str()),
+                              (cut || !it.desc.empty()) && !it.last_err.empty() ? "\n" : "", tr_msg(it.last_err).c_str()); }
     (void)fh;
     ImGui::SetCursorScreenPos(ImVec2(p0.x, p1.y + 2 * K));
     ImGui::Dummy(ImVec2(0, 0));
@@ -897,13 +913,11 @@ static void draw_item(Item& it) {
                  : it.type == "button" ? S(120.f) : it.type == "text" ? 0.f : std::min(S(260.f), avail * 0.52f);
     ImGui::AlignTextToFramePadding();
     if (it.type != "text") fav_star(it.id);
-    if (it.type == "button") {
-        ImGui::TextUnformatted(it.label.c_str());
-    } else ImGui::TextUnformatted(it.label.c_str());
-    if (!it.desc.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", it.desc.c_str());
+    ImGui::TextUnformatted(tr(it.label.c_str()));
+    if (!it.desc.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr(it.desc.c_str()));
     if (!it.last_err.empty()) {
         ImGui::SameLine(); ImGui::TextColored(ImVec4(1.f, 0.48f, 0.44f, 1), "!");
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", it.last_err.c_str());
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr_msg(it.last_err).c_str());
     }
     const json& a = it.action;
     bool is_mem = a.value("kind", "local") == "mem";
@@ -939,17 +953,17 @@ static void draw_item(Item& it) {
             ImGui::PushStyleColor(ImGuiCol_Button, it.lock ? ImVec4(0.76f, 0.11f, 0.15f, 1) : ImGui::GetStyleColorVec4(ImGuiCol_Button));
             if (ImGui::Button(it.lock ? "L" : "-", ImVec2(ImGui::GetFrameHeight(), 0))) { it.lock = !it.lock; save_state(); }
             ImGui::PopStyleColor();
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip(it.lock ? "Locked: value is held every tick" : "Lock this value");
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", it.lock ? tr("Locked: value is held every tick") : tr("Lock this value"));
         }
     } else if (it.type == "button") {
         ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - ctrl_w);
-        if (ImGui::Button(a.value("button", "Run").c_str(), ImVec2(ctrl_w, 0))) apply(it, "press");
+        if (ImGui::Button(tr(a.value("button", "Run")).c_str(), ImVec2(ctrl_w, 0))) apply(it, "press");
     } else if (it.type == "input") {
         ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - ctrl_w);
         ImGui::SetNextItemWidth(ctrl_w - S(60));
         bool enter = ImGui::InputText("##t", it.text, sizeof it.text, ImGuiInputTextFlags_EnterReturnsTrue);
         ImGui::SameLine();
-        if (ImGui::Button("Go", ImVec2(S(52), 0)) || enter) {
+        if (ImGui::Button(trl("Go##go").c_str(), ImVec2(S(52), 0)) || enter) {
             json a2 = a; std::string cmd = a.value("cmd", "{text}"); size_t p = cmd.find("{text}");
             if (p != std::string::npos) cmd.replace(p, 6, it.text);
             a2["cmd"] = cmd; std::string err; run_action(it, a2, "press", err); it.last_err = err; save_state();
@@ -957,16 +971,16 @@ static void draw_item(Item& it) {
     } else if (it.type == "select") {
         ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - ctrl_w);
         ImGui::SetNextItemWidth(ctrl_w);
-        if (ImGui::BeginCombo("##sel", it.text, ImGuiComboFlags_HeightLarge)) {
+        if (ImGui::BeginCombo("##sel", tr(it.text), ImGuiComboFlags_HeightLarge)) {
             static char filter[64] = {};
             if (ImGui::IsWindowAppearing()) { filter[0] = 0; ImGui::SetKeyboardFocusHere(); }
             ImGui::SetNextItemWidth(-1);
-            ImGui::InputTextWithHint("##flt", "filter...", filter, sizeof filter);
-            std::string f = filter; std::transform(f.begin(), f.end(), f.begin(), ::tolower);
+            ImGui::InputTextWithHint("##flt", tr("filter..."), filter, sizeof filter);
+            const std::string f = lower_utf8(filter);
             for (auto& o : it.options) {
-                std::string lo = o; std::transform(lo.begin(), lo.end(), lo.begin(), ::tolower);
+                const std::string lo = lower_utf8(o + " " + tr(o));
                 if (!f.empty() && lo.find(f) == std::string::npos) continue;
-                if (ImGui::Selectable(o.c_str(), o == it.text)) { strcpy_s(it.text, o.c_str()); save_state(); }
+                if (ImGui::Selectable((std::string(tr(o)) + "##" + o).c_str(), o == it.text)) { strcpy_s(it.text, o.c_str()); save_state(); }
             }
             ImGui::EndCombo();
         }
@@ -974,7 +988,7 @@ static void draw_item(Item& it) {
         if (is_mem) { double live; std::string e; ImGui::SameLine(); if (mem_read_value(a, live, e)) ImGui::TextDisabled("%g", live); else ImGui::TextDisabled("--"); }
         if (is_cvar) { ImGui::SameLine(); ImGui::TextDisabled("%s", it.live_ok ? it.live_str.c_str() : "--"); }
     }
-    if (!it.desc.empty()) { ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kDim)); ImGui::PushTextWrapPos(ImGui::GetWindowContentRegionMax().x - S(70)); ImGui::TextUnformatted(it.desc.c_str()); ImGui::PopTextWrapPos(); ImGui::PopStyleColor(); }
+    if (!it.desc.empty()) { ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kDim)); ImGui::PushTextWrapPos(ImGui::GetWindowContentRegionMax().x - S(70)); ImGui::TextUnformatted(tr(it.desc.c_str())); ImGui::PopTextWrapPos(); ImGui::PopStyleColor(); }
     ImGui::Dummy(ImVec2(0, S(1)));
     {   const ImVec2 row_p1(ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x + S(5), ImGui::GetCursorScreenPos().y - S(3));
         row_dl->ChannelsSetCurrent(0);
@@ -987,9 +1001,61 @@ static void draw_item(Item& it) {
     ImGui::PopID();
 }
 
+// Info page: language (lang\<code>.json) and the key that opens the panel. Both are saved in config.json.
+void draw_language_settings() {
+    section_header("Language");
+    {   const std::string cur = lang_code(); std::string cur_name = cur;
+        for (auto& l : lang_list()) if (l.code == cur) cur_name = l.name;
+        ImGui::SetNextItemWidth(S(240));
+        if (ImGui::BeginCombo("##lang", cur_name.c_str())) {
+            for (auto& l : lang_list()) if (ImGui::Selectable((l.name + "##" + l.code).c_str(), l.code == cur)) { lang_request(l.code); break; }
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine(); if (ImGui::Button(trl("Reload languages##lr").c_str())) lang_request(cur);
+        ImGui::PushTextWrapPos(0.f);
+        ImGui::TextDisabled("%s", tr("Translations are text files in the trainer's lang folder. Anyone can add or correct one: see lang\\README.txt."));
+        ImGui::PopTextWrapPos(); }
+    section_header("Panel key");
+    {   static bool waiting = false; static ULONGLONG since = 0;
+        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(tr("Open / close the trainer")); ImGui::SameLine(S(240));
+        const std::string cap = waiting ? std::string(tr("Press a key... (Esc cancels)")) : panel_key_name();
+        if (ImGui::Button((cap + "##panelkey").c_str(), ImVec2(S(260), 0)) && !waiting) { waiting = true; since = GetTickCount64(); }
+        if (waiting && GetTickCount64() - since > 250) {          // skip the click that started it
+            for (int vk = 8; vk < 256; ++vk) {
+                if (vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON || vk == VK_XBUTTON1 || vk == VK_XBUTTON2) continue;
+                if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || (vk >= VK_LSHIFT && vk <= VK_RMENU) || vk == VK_LWIN || vk == VK_RWIN) continue;
+                if (!(GetAsyncKeyState(vk) & 0x8000)) continue;
+                waiting = false;
+                if (vk != VK_ESCAPE) { g_cfg.toggle_key = vk; save_config(); log("[panel] panel key set to %s (%d)", panel_key_name().c_str(), vk); }
+                break;
+            }
+            if (GetTickCount64() - since > 10000) waiting = false;
+        }
+        ImGui::SameLine(); if (ImGui::Button(trl("Reset##panelkey_reset").c_str())) { g_cfg.toggle_key = VK_INSERT; save_config(); waiting = false; }
+        ImGui::PushTextWrapPos(0.f);
+        ImGui::TextDisabled("%s", tr("Controller: LB + D-pad Down always opens and closes it."));
+        ImGui::PopTextWrapPos(); }
+}
+
 void draw_public_info();   // src/public_info.cpp
+static void draw_item(Item& it);
+// Settings page: language, panel key, the panel.json "settings" tabs (Display...), look, then about / support
 static void draw_bridge_tab() {
-    if (PUB_LOOK) { draw_public_info(); return; }
+    draw_language_settings();
+    for (auto& t : g_tabs) if (t.settings) for (auto& sec : t.sections) {
+        bool any = false; for (auto& it : sec.items) { (void)it; any = true; break; }
+        if (!any) continue;
+        if (!sec.name.empty()) section_header(sec.name.c_str());
+        for (auto& it : sec.items) draw_item(it);
+    }
+    section_header("Look");   // painted skin (bin\skin, tools\make_skin_crimson.py) or the classic panel
+    {   bool cl = sk::g_classic;
+        if (toggle_switch("##classic", &cl)) sk::set_classic(cl);
+        ImGui::SameLine(); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(tr("Classic look"));
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Off: the painted Crimson Desert panel. On: the plain panel."));
+        if (!sk::g_classic && !sk::g_ok) ImGui::TextDisabled("%s", tr("No usable skin in the skin folder - the classic look is shown."));
+        else if (!sk::g_classic && !sk::g_probe_ok) ImGui::TextDisabled("%s", tr("The painted panel needs one game restart - classic look until then.")); }
+    if (PUB_LOOK) { section_header("About & support"); draw_public_info(); return; }
     section_header("Dev link");
     json st = overlay_status();
     ImGui::Text("Endpoint"); ImGui::SameLine(S(160)); ImGui::TextDisabled("http://127.0.0.1:%d/cmd", g_cfg.port);
@@ -1007,13 +1073,6 @@ static void draw_bridge_tab() {
         std::string p = g_cfg.root + "\\captures\\frame.png";
         std::thread([p]() { request_capture(p, true, 5000); }).detach();
     }
-    section_header("Look");   // painted skin (bin\skin, tools\make_skin_crimson.py) or the classic panel
-    {   bool cl = sk::g_classic;
-        if (toggle_switch("##classic", &cl)) sk::set_classic(cl);
-        ImGui::SameLine(); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted("Classic look");
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Off: the painted Crimson Desert skin (bin\\skin). On: the plain panel. Switching also reloads skin.json.");
-        if (!sk::g_classic && !sk::g_ok) ImGui::TextDisabled("No usable skin in bin\\skin - the classic look is shown.");
-        else if (!sk::g_classic && !sk::g_probe_ok) ImGui::TextDisabled("The skin needs one game restart (new overlay code) - classic look until then."); }
     section_header("Log");
     ImGui::BeginChild("##log", ImVec2(0, 0), ImGuiChildFlags_Borders);
     for (auto& l : log_tail(120)) ImGui::TextUnformatted(l.c_str());
@@ -1098,13 +1157,13 @@ static bool panel_draw_skin(bool* visible) {
             ImGui::SetCursorScreenPos(ImVec2(wp.x + bx0 + i * half, wp.y + by0));
             ImGui::PushID(i);
             if (ImGui::InvisibleButton("##wb", ImVec2(half, by1 - by0))) *visible = false;
-            if (ImGui::IsItemHovered()) { dl->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), IM_COL32(255, 255, 255, 22), 3 * K); ImGui::SetTooltip("Hide (Insert)"); }
+            if (ImGui::IsItemHovered()) { dl->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), IM_COL32(255, 255, 255, 22), 3 * K); ImGui::SetTooltip("%s (%s)", tr("Hide"), panel_key_name().c_str()); }
             ImGui::PopID();
         }
     }
 
     // pages: panel.json tabs, then the built-in pages (same order / indices as the classic panel)
-    const int ntab = (int)g_tabs.size(), total = ntab + 5;
+    const int ntab = vis_tabs(), total = ntab + 5;
     if (g_tab >= total) g_tab = 0;
     if (!ImGui::IsAnyItemActive()) {
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false)) g_tab = (g_tab + total - 1) % total;
@@ -1126,7 +1185,7 @@ static bool panel_draw_skin(bool* visible) {
             const bool sel = g_tab == i;
             const float ty = y0 + i * step - g_tab_scroll;
             if (ty + th < y0 - 1 || ty > limit + 1) continue;
-            const std::string name = upper(page_name(i));
+            const std::string name = upper(page_name(i)), shown = upper(tr(page_name(i)));   // icon map: English
             const ImVec2 ts(sel ? size("tab_active").x : size("tab").x, th);
             const ImVec2 a(x, ty);
             ImGui::SetCursorScreenPos(a);
@@ -1147,7 +1206,7 @@ static bool panel_draw_skin(bool* visible) {
             }
             (void)f;
             text(dl, g_font_skin, std::min(30 * K, th * .56f), ImVec2(a.x + tx, a.y), ImVec2(a.x + ts.x - 12 * K, a.y + ts.y),
-                 sel ? rgb_(0xFFF4E0) : hv ? rgb_(0xFFFFFF) : rgb_(kCream), name.c_str(), 0.f);   // 11-10 polish: bigger tab text
+                 sel ? rgb_(0xFFF4E0) : hv ? rgb_(0xFFFFFF) : rgb_(kCream), shown.c_str(), 0.f);   // 11-10 polish: bigger tab text
         }
         dl->PopClipRect();
         if (maxscroll > 0) {   // more pages than room: little arrows hint that the column scrolls
@@ -1160,7 +1219,7 @@ static bool panel_draw_skin(bool* visible) {
     if (g_lay.contains("title_box") && g_lay["title_box"].is_array() && g_lay["title_box"].size() == 4) {
         const ImVec2 a(wp.x + g_lay["title_box"][0].get<float>() * K, wp.y + g_lay["title_box"][1].get<float>() * K);
         const ImVec2 b(wp.x + g_lay["title_box"][2].get<float>() * K + dx, wp.y + g_lay["title_box"][3].get<float>() * K);   // plate grows with dx
-        const std::string title = upper(page_name(g_tab));
+        const std::string title = upper(tr(page_name(g_tab)));
         float px = 46 * K; const float tw = text_w(g_font_skin_big, px, title.c_str()); if (tw > b.x - a.x) px *= (b.x - a.x) / tw;
         text(dl, g_font_skin_big, px, a, b, rgb_(0xEEDCBC), title.c_str());
     }
@@ -1177,7 +1236,7 @@ static bool panel_draw_skin(bool* visible) {
         {   ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(18, 14, 12, 220)); ImGui::PushStyleColor(ImGuiCol_Border, rgb_(kRed, .45f));
             ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.f);
             ImGui::SetNextItemWidth(-1);   // 11-10 polish: full width (was a small box on the right with empty space beside it)
-            ImGui::InputTextWithHint("##search", "Search options...", g_search, sizeof g_search);
+            ImGui::InputTextWithHint("##search", tr("Search options..."), g_search, sizeof g_search);
             ImGui::PopStyleVar(); ImGui::PopStyleColor(2); }
         if (_stricmp(g_tabs[g_tab].name.c_str(), "Home") == 0 && !g_search[0]) draw_home_tab();
         if (_stricmp(g_tabs[g_tab].name.c_str(), "Favorites") == 0) draw_favorites_tab();
@@ -1202,7 +1261,7 @@ static bool panel_draw_skin(bool* visible) {
     {   const ImVec2 a(wp.x + L("status_x", 364), y1 - L("status_y0_from_bottom", 130)), b(wp.x + L("status_right", 748), y1 - L("status_y1_from_bottom", 72));
         const bool linked = game_base() != 0, saving = tx_active();
         const uint32_t col = !linked ? kGreyT : saving ? kAmberT : kGreen;
-        const char* t = !linked ? "WAITING FOR GAME" : saving ? "GUARD: SAVING" : "TRAINER ACTIVE";
+        const char* t = !linked ? tr("WAITING FOR GAME") : saving ? tr("GUARD: SAVING") : tr("TRAINER ACTIVE");
         const float r = (b.y - a.y) * .5f - 3 * K; const ImVec2 c(a.x + r + 4 * K, (a.y + b.y) * .5f);
         dl->AddCircle(c, r, rgb_(col), 0, 3.5f * K);
         if (linked && !saving) { dl->PathLineTo(ImVec2(c.x - r * .45f, c.y)); dl->PathLineTo(ImVec2(c.x - r * .1f, c.y + r * .4f)); dl->PathLineTo(ImVec2(c.x + r * .5f, c.y - r * .38f)); dl->PathStroke(rgb_(col), 0, 4.f * K); }
@@ -1245,9 +1304,9 @@ void panel_draw(bool* visible) {
         std::string t1 = g_title, t2; size_t sp = g_title.find(' '); if (sp != std::string::npos) { t1 = g_title.substr(0, sp); t2 = g_title.substr(sp + 1); }
         ui::brand(t1.c_str(), t2.c_str(), PUB_LOOK ? "BY RIPXIC  /  BETA" : "BY RIPXIC  /  BETA");
         const std::string bid = game_build_id(); const std::string ver = bid.substr(0, bid.find('|'));
-        char vb[64]; sprintf_s(vb, "Game %s", ver.c_str());
-        ui::pill(game_base() ? "Game found" : "Game not found", game_base() ? ui::kGreen : ui::kAmber); ImGui::SameLine(0, S(6));
-        ui::pill(tx_active() ? "Guard: saving" : "Guard ready", tx_active() ? ui::kAmber : ui::kGreen); ImGui::SameLine(0, S(6));
+        char vb[128]; sprintf_s(vb, tr("Game %s"), ver.c_str());
+        ui::pill(game_base() ? tr("Game found") : tr("Game not found"), game_base() ? ui::kGreen : ui::kAmber); ImGui::SameLine(0, S(6));
+        ui::pill(tx_active() ? tr("Guard: saving") : tr("Guard ready"), tx_active() ? ui::kAmber : ui::kGreen); ImGui::SameLine(0, S(6));
         ui::pill(vb, ui::kCyan);
     }
     ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - S(28));
@@ -1257,18 +1316,18 @@ void panel_draw(bool* visible) {
     // ---- body: tab rail + content
     float rail = S(176.f), footer = ImGui::GetFrameHeightWithSpacing() + 6;
     {   // Crimson Bridge: controller tab switching
-        const int total_ = (int)g_tabs.size() + 5;
+        const int total_ = vis_tabs() + 5;
         if (!ImGui::IsAnyItemActive()) {
             if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false)) g_tab = (g_tab + total_ - 1) % total_;
             if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) g_tab = (g_tab + 1) % total_;
         }
     }
     ImGui::BeginChild("##rail", ImVec2(rail, -footer), ImGuiChildFlags_Borders);
-    int total = (int)g_tabs.size() + 5;
+    const int ntab = vis_tabs(), total = ntab + 5;
     for (int i = 0; i < total; ++i) {
-        std::string name = i < (int)g_tabs.size() ? g_tabs[i].name : (i == total - 5 ? "Items" : i == total - 4 ? "Skills" : i == total - 3 ? "Camp" : i == total - 2 ? "Guard" : kLastPageName);
+        std::string name = i < ntab ? g_tabs[i].name : (i == total - 5 ? "Items" : i == total - 4 ? "Skills" : i == total - 3 ? "Camp" : i == total - 2 ? "Guard" : kLastPageName);
         bool sel = g_tab == i;
-        if (i == (int)g_tabs.size()) { ImGui::Dummy(ImVec2(0, S(4))); ui::gold_rule(.3f); }
+        if (i == ntab) { ImGui::Dummy(ImVec2(0, S(4))); ui::gold_rule(.3f); }
         ImGui::PushID(i);
         {   const ImVec2 p = ImGui::GetCursorScreenPos(); const float w = ImGui::GetContentRegionAvail().x, h = ImGui::GetFrameHeight() + S(8);
             if (ImGui::InvisibleButton("##nav", ImVec2(w, h))) g_tab = i;
@@ -1277,7 +1336,7 @@ void panel_draw(bool* visible) {
                        nd->AddRectFilled(p, ImVec2(p.x + S(3), p.y + h), ui::rgb(ui::kGold));
                        ui::gold_frame(nd, p, ImVec2(p.x + w - 1, p.y + h - 1), 1.f, .55f); }
             else if (hov) nd->AddRectFilled(p, ImVec2(p.x + w, p.y + h), ui::rgb(0xFFFFFF, .04f));
-            std::string up = name; std::transform(up.begin(), up.end(), up.begin(), ::toupper);
+            const std::string up = upper_utf8(tr(name));
             const ImVec2 ts = ImGui::CalcTextSize(up.c_str());
             nd->AddText(ImVec2(p.x + S(14), p.y + (h - ts.y) * .5f), sel ? ui::rgb(ui::kGoldHi) : hov ? ui::rgb(ui::kBone) : ui::rgb(ui::kDim), up.c_str()); }
         ImGui::PopID();
@@ -1285,10 +1344,10 @@ void panel_draw(bool* visible) {
     ImGui::EndChild();
     ImGui::SameLine();
     ImGui::BeginChild("##content", ImVec2(0, -footer), ImGuiChildFlags_Borders);
-    if (g_tab < (int)g_tabs.size()) {
+    if (g_tab < ntab) {
         ImGui::SetNextItemWidth(-1);
-        ImGui::InputTextWithHint("##search", "Search...", g_search, sizeof g_search);
-        ui::page_title(g_tabs[g_tab].name.c_str());
+        ImGui::InputTextWithHint("##search", tr("Search..."), g_search, sizeof g_search);
+        ui::page_title(tr(g_tabs[g_tab].name.c_str()));
         if (_stricmp(g_tabs[g_tab].name.c_str(), "Home") == 0 && !g_search[0]) draw_home_tab();
         if (_stricmp(g_tabs[g_tab].name.c_str(), "Favorites") == 0) draw_favorites_tab();
         for (auto& s : g_tabs[g_tab].sections) {
@@ -1313,9 +1372,9 @@ void panel_draw(bool* visible) {
     };
     ImGui::AlignTextToFramePadding();
     if (!PUB_LOOK) { dot(true); ImGui::TextDisabled("DEV LINK :%d", g_cfg.port); ImGui::SameLine(0, 18); }   // dev build only
-    dot(game_base() != 0); ImGui::TextDisabled("GAME"); ImGui::SameLine(0, 18);
-    dot(!tx_active()); ImGui::TextDisabled(tx_active() ? "GUARD: COMMIT" : "GUARD");
-    ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - S(120)); ImGui::TextDisabled("INSERT  hide");
+    dot(game_base() != 0); ImGui::TextDisabled("%s", tr("GAME")); ImGui::SameLine(0, 18);
+    dot(!tx_active()); ImGui::TextDisabled("%s", tx_active() ? tr("GUARD: COMMIT") : tr("GUARD"));
+    ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - S(140)); ImGui::TextDisabled("%s  %s", upper_utf8(panel_key_name()).c_str(), tr("hide"));
     ImGui::End();
     ImGui::PopFont();
     ui::theme_pop();
@@ -1330,13 +1389,14 @@ static Item* find_item(const std::string& id) {
 json panel_show(bool visible, const std::string& tab) {
     std::lock_guard<std::recursive_mutex> lk(g_mtx);
     if (!tab.empty()) {
-        int total = (int)g_tabs.size() + 5, found = -1;
-        for (int i = 0; i < (int)g_tabs.size(); ++i) if (_stricmp(g_tabs[i].name.c_str(), tab.c_str()) == 0) found = i;
+        const int ntab = vis_tabs(), total = ntab + 5; int found = -1;
+        for (int i = 0; i < ntab; ++i) if (_stricmp(g_tabs[i].name.c_str(), tab.c_str()) == 0) found = i;
         if (_stricmp(tab.c_str(), "Item Creator") == 0 || _stricmp(tab.c_str(), "Items") == 0) found = total - 5;
         if (_stricmp(tab.c_str(), "Skills") == 0) found = total - 4;
         if (_stricmp(tab.c_str(), "Camp") == 0) found = total - 3;
         if (_stricmp(tab.c_str(), "Guard") == 0) found = total - 2;
-        if (_stricmp(tab.c_str(), "Bridge") == 0 || _stricmp(tab.c_str(), "Info") == 0) found = total - 1;
+        if (_stricmp(tab.c_str(), "Settings") == 0 || _stricmp(tab.c_str(), "Bridge") == 0 || _stricmp(tab.c_str(), "Info") == 0 ||
+            _stricmp(tab.c_str(), "Overlay") == 0) found = total - 1;
         if (found < 0) return fail("NO_TAB", "No tab '" + tab + "'");
         g_tab = found;
     }

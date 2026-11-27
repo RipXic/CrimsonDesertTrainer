@@ -166,20 +166,20 @@ namespace trinity::game
         inline bool IsPlayerStaminaType(int32_t t)
         {
             return t == StatType_SprintSt || t == StatType_StaminaPool117 || t == StatType_Stamina ||
-                   t == 20 || t == 22 || t == 17;
+                   t == StatType_StaminaPool3840 || t == 20 || t == 22 || t == 17;
         }
 
         inline bool IsMountStaminaType(int32_t t)
         {
             return t == StatType_MountSprint || t == StatType_SprintSt ||
                    t == StatType_StaminaPool117 || t == StatType_Stamina ||
-                   t == 19 || t == 20 || t == 22 || t == 17;
+                   t == StatType_StaminaPool3840 || t == 19 || t == 20 || t == 22 || t == 17;
         }
 
         inline bool IsSpiritType(int32_t t)
         {
             return t == StatType_SpiritPool || t == StatType_SpiritPool117 ||
-                   t == StatType_Spirit || t == 18 || t == 21 || t == 23;
+                   t == StatType_SpiritPool3840 || t == StatType_Spirit || t == 18 || t == 21 || t == 23;
         }
 
         inline bool IsStaminaType(int32_t t)
@@ -285,6 +285,18 @@ namespace trinity::game
             uint64_t full = (cap > base) ? cap : base;
             if (!full && cur > 0 && cur < 1000000000ULL) full = cur;
             if (!full) return;
+            // A continuous drain (gliding: rate -10000/s at +0x10, mirrored at +0x80/+0x88) is applied between commits
+            // and the HUD counts it down from the last commit; a locked gauge gets its negative rate cleared.
+            int64_t rate = 0;
+            if (Read64(e + kOff_StatEntry_Rate, reinterpret_cast<uint64_t*>(&rate)) && rate < 0 && rate > -100000000)
+            {
+                Write64(e + kOff_StatEntry_Rate, 0);
+                for (uintptr_t m : { uintptr_t{0x80}, uintptr_t{0x88} })
+                {
+                    int64_t r2 = 0;
+                    if (Read64(e + m, reinterpret_cast<uint64_t*>(&r2)) && r2 == rate) Write64(e + m, 0);
+                }
+            }
             if (cur == full) return;
             Write64(e + kOff_StatEntry_Current, full);
             Write64(e + kOff_StatEntry_Norm,    full - base);
@@ -1467,9 +1479,26 @@ namespace trinity::game
         StatCommit_t oStatCommit = nullptr;
         void*        g_commitTarget = nullptr;
 
+        // Dev diagnostic: which stamina/spirit-type entries the game commits (player.commit_trace).
+        struct CommitRec { std::atomic<uintptr_t> e{0}; std::atomic<int64_t> target{0}; std::atomic<int32_t> type{0}; };
+        std::atomic<bool> g_commitTraceOn{false};
+        std::atomic<uint32_t> g_commitTraceIdx{0};
+        CommitRec g_commitTrace[512];
+
         int64_t __fastcall hkStatCommit(void* entry, int64_t time, int64_t target, uint16_t flag)
         {
             if (!entry) return 0;
+            if (g_commitTraceOn.load(std::memory_order_relaxed))
+            {
+                int32_t tt = -1;
+                if (StatEntryType(reinterpret_cast<uintptr_t>(entry), &tt) && tt >= 17 && tt <= 30)
+                {
+                    auto& r = g_commitTrace[g_commitTraceIdx.fetch_add(1, std::memory_order_relaxed) % 512];
+                    r.e.store(reinterpret_cast<uintptr_t>(entry), std::memory_order_relaxed);
+                    r.target.store(target, std::memory_order_relaxed);
+                    r.type.store(tt, std::memory_order_relaxed);
+                }
+            }
             const State& st = State::Get();
             if (!st.godMode && !st.infStamina && !st.infMountStamina && !st.infSpirit && !::wb::g_mountGod.load(std::memory_order_relaxed))
                 return oStatCommit ? oStatCommit(entry, time, target, flag) : 0;
@@ -2080,6 +2109,13 @@ namespace trinity::game
                                          int64_t time, int64_t delta, uintptr_t sourceCtx,
                                          char a6, char a7, char a8, char a9, char a10, void* out)
         {
+            if (g_commitTraceOn.load(std::memory_order_relaxed) && statusId >= 17 && statusId <= 30)
+            {
+                auto& r = g_commitTrace[g_commitTraceIdx.fetch_add(1, std::memory_order_relaxed) % 512];
+                r.e.store(reinterpret_cast<uintptr_t>(targetOwner), std::memory_order_relaxed);
+                r.target.store(delta, std::memory_order_relaxed);
+                r.type.store(1000 + statusId, std::memory_order_relaxed);   // 1000+ = damage-apply delta
+            }
             const auto* previous = g_damageContext;
             // Trivially destructible snapshot; no C++ unwinding objects in SEH wrapper.
             const damage_policy::HitContext context = damage_policy::ContextForDispatch(
@@ -2282,6 +2318,43 @@ namespace trinity::game
             g_mountDescLockInit = false;
         }
     }
+
+    void Player::CommitTraceSet(bool on, bool clear)
+    {
+        if (clear) { for (auto& r : g_commitTrace) { r.e.store(0); r.type.store(0); r.target.store(0); } g_commitTraceIdx.store(0); }
+        g_commitTraceOn.store(on);
+    }
+
+    int Player::CommitTraceRead(CommitTraceRow* out, int max)
+    {
+        const uint32_t n = g_commitTraceIdx.load();
+        int k = 0;
+        for (uint32_t i = 0; i < 512 && i < n && k < max; ++i)
+        {
+            const auto& r = g_commitTrace[i];
+            const uintptr_t e = r.e.load();
+            if (!e) continue;
+            bool mount = false;
+            out[k].entry = e; out[k].type = r.type.load(); out[k].target = r.target.load();
+            out[k].tracked = TrackedStatEntry(e, &mount); out[k].mount = mount;
+            ++k;
+        }
+        return k;
+    }
+
+    int Player::PinList(int which, uintptr_t* out, int max)
+    {
+        auto* src = which == 0 ? g_stamEntries : g_spiritEntries;
+        int k = 0;
+        for (int i = 0; i < kMaxStatEntries && k < max; ++i)
+        {
+            const uintptr_t e = src[i].load(std::memory_order_relaxed);
+            if (e) out[k++] = e;
+        }
+        return k;
+    }
+
+    bool Player::IsTrackedEntry(uintptr_t e) { return e >= kMinPointer && TrackedStatEntry(e); }
 
     bool Player::Ready()
     {

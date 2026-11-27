@@ -234,8 +234,8 @@
               "type": "float",
               "min": 3,
               "max": 25,
-              "default": 6,
-              "desc": "Speeds above this get the boost. 6 = running and sprinting boosted, walking normal. 15 = only full sprint.",
+              "default": 3,
+              "desc": "Speeds above this get the boost. 3 = running and sprinting boosted, walking normal. 8 = only full sprint.",
               "action": {
                 "kind": "state",
                 "field": "runSprintMin"
@@ -1448,46 +1448,8 @@
             }
           ]
         }
-      ]
-    },
-    {
-      "name": "Appearance",
-      "sections": [
-        {
-          "name": "Transmog",
-          "items": [
-            {
-              "id": "open_transmog",
-              "label": "Open / close Live Transmog (Home key)",
-              "type": "button",
-              "desc": "Change how each armor slot looks, live. Stats stay.",
-              "action": {
-                "kind": "key",
-                "vk": 36,
-                "close_panel": true
-              }
-            },
-            {
-              "id": "tm_hide",
-              "label": "Hide a piece: set its slot to (none) in Live Transmog",
-              "type": "text",
-              "desc": "Helm, chest, cloak, gloves and boots can each be set to (none)."
-            },
-            {
-              "id": "tm_color",
-              "label": "Dye a transmog: the Color Override tab in each slot's popup",
-              "type": "text",
-              "desc": "Per-region custom colors, even on outfits the dye merchant refuses (experimental, active after the next game start)."
-            },
-            {
-              "id": "dye_hint",
-              "label": "Dye your real gear: Items tab > Dye",
-              "type": "text",
-              "desc": "The game's own dye system: every zone, palette, materials and wear."
-            }
-          ]
-        }
-      ]
+      ],
+      "settings": true
     }
   ]
 }

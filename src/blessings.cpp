@@ -208,26 +208,26 @@ void draw_blessings() {
     const ULONGLONG now = GetTickCount64();
     if (now - g_ui_t > 2500) { g_ui_t = now; ui_request("blessings.status", json::object()); }
     json st; { std::lock_guard<std::mutex> lk(g_ui_m); st = g_ui_st; }
-    ui::label("Blessings - the game's own utility perks on the gear you wear");
-    ImGui::TextDisabled("Each one is a Forge perk on one worn item (stored in forge.json; Forge > Reset or forge.restore removes it).");
-    ImGui::TextDisabled("Take the item off and put it back on for a change to apply.");
-    if (st.is_null()) { ImGui::TextDisabled("Reading your equipped gear..."); return; }
-    if (!st.value("forge_on", true)) ui::pill("Forge is OFF - perks are saved but not applied", ui::kAmber);
-    if (!forge_edits_unsafe()) ui::pill("Forge perks disabled until the crash is fixed - adding blessings is off (removing still works)", ui::kAmber);
+    ui::label(tr("Blessings - the game's own utility perks on the gear you wear"));
+    ImGui::TextDisabled("%s", tr("Each one is a Forge perk on one worn item (stored in forge.json; Forge > Reset or forge.restore removes it)."));
+    ImGui::TextDisabled("%s", tr("Take the item off and put it back on for a change to apply."));
+    if (st.is_null()) { ImGui::TextDisabled("%s", tr("Reading your equipped gear...")); return; }
+    if (!st.value("forge_on", true)) ui::pill(tr("Forge is OFF - perks are saved but not applied"), ui::kAmber);
+    if (!forge_edits_unsafe()) ui::pill(tr("Forge perks disabled until the crash is fixed - adding blessings is off (removing still works)"), ui::kAmber);
     // carrier picker
     const json& cs = st["carriers"];
     if (g_ui_key.empty() && st["carrier"].is_object()) g_ui_key = st["carrier"].value("key", std::string());
-    std::string cur = "(none)";
-    for (auto& c : cs) if (c.value("key", std::string()) == g_ui_key) cur = c.value("slot", std::string()) + ": " + c.value("name", std::string());
+    std::string cur = tr("(none)");
+    for (auto& c : cs) if (c.value("key", std::string()) == g_ui_key) cur = tr(c.value("slot", std::string())) + ": " + c.value("name", std::string());
     ImGui::SetNextItemWidth(S(360));
-    if (ImGui::BeginCombo("Add new blessings to", cur.c_str())) {
+    if (ImGui::BeginCombo(trl("Add new blessings to###blesscarrier").c_str(), cur.c_str())) {
         for (auto& c : cs) {
-            const std::string k = c.value("key", std::string()), l = c.value("slot", std::string()) + ": " + c.value("name", std::string());
+            const std::string k = c.value("key", std::string()), l = tr(c.value("slot", std::string())) + ": " + c.value("name", std::string());
             if (ImGui::Selectable(l.c_str(), k == g_ui_key)) g_ui_key = k;
         }
         ImGui::EndCombo();
     }
-    if (!st.value("carrier_error", std::string()).empty()) ImGui::TextColored(ui::rgbv(ui::kAmber), "%s", st.value("carrier_error", std::string()).c_str());
+    if (!st.value("carrier_error", std::string()).empty()) ImGui::TextColored(ui::rgbv(ui::kAmber), "%s", tr_msg(st.value("carrier_error", std::string())).c_str());
     ImGui::Dummy(ImVec2(0, S(4)));
     const bool busy = g_ui_set.load() || tx_active();
     ImGui::BeginDisabled(busy);
@@ -237,26 +237,26 @@ void draw_blessings() {
         ImGui::PushID(id.c_str());
         const bool lockOn = !on && !forge_edits_unsafe();   // safe-fail: can't tick a new one, can still untick
         ImGui::BeginDisabled(lockOn);
-        const bool clicked = ImGui::Checkbox(b.value("label", id).c_str(), &on);
+        const bool clicked = ImGui::Checkbox(tr(b.value("label", id)).c_str(), &on);
         ImGui::EndDisabled();
         if (clicked) {
             json args = { {"id", id}, {"on", on} }; if (on && !g_ui_key.empty()) args["key"] = g_ui_key;
             ui_request("blessings.set", args);
         }
         if (ImGui::IsItemHovered()) {
-            std::string tip = b.value("desc", std::string()) + "\nPerks:";
+            std::string tip = tr(b.value("desc", std::string())) + "\n" + tr("Perks:");
             for (auto& p : b["perks"]) tip += " " + std::to_string(p.value("perk", 0)) + " (L" + std::to_string(p.value("level", 0)) + ")";
             ImGui::SetTooltip("%s", tip.c_str());
         }
         ImGui::SameLine(S(300));
-        if (b.value("partial", false)) ImGui::TextColored(ui::rgbv(ui::kAmber), "partly on");
-        else if (!b["worn_on"].empty()) { std::string w; for (auto& x : b["worn_on"]) w += (w.empty() ? "" : ", ") + x.get<std::string>(); ImGui::TextColored(ui::rgbv(ui::kGreen), "on %s", w.c_str()); }
-        else if (!b["saved_on_unworn_items"].empty()) ImGui::TextDisabled("saved on an item you're not wearing");
-        else ImGui::TextDisabled("%s", b.value("desc", std::string()).c_str());
+        if (b.value("partial", false)) ImGui::TextColored(ui::rgbv(ui::kAmber), "%s", tr("partly on"));
+        else if (!b["worn_on"].empty()) { std::string w; for (auto& x : b["worn_on"]) w += (w.empty() ? "" : ", ") + x.get<std::string>(); ImGui::TextColored(ui::rgbv(ui::kGreen), tr("on %s"), w.c_str()); }
+        else if (!b["saved_on_unworn_items"].empty()) ImGui::TextDisabled("%s", tr("saved on an item you're not wearing"));
+        else ImGui::TextDisabled("%s", tr(b.value("desc", std::string())).c_str());
         ImGui::PopID();
     }
     ImGui::Dummy(ImVec2(0, S(6)));
-    if (ui::ghost("Remove all blessings")) ui_request("blessings.set", { {"id", "all"}, {"on", false} });
+    if (ui::ghost(tr("Remove all blessings"))) ui_request("blessings.set", { {"id", "all"}, {"on", false} });
     ImGui::EndDisabled();
 }
 }  // namespace wb

@@ -49,6 +49,14 @@ namespace trinity::game
         // True while the controlled body's health entry and actor are available.
         static bool Ready();
 
+        // Dev diagnostic: record stat commits on types 17..23 (stamina / spirit gauges).
+        struct CommitTraceRow { uintptr_t entry; int32_t type; int64_t target; bool tracked; bool mount; };
+        static void CommitTraceSet(bool on, bool clear);
+        static int CommitTraceRead(CommitTraceRow* out, int max);
+        // Dev: the stamina (which 0) / spirit (which 1) entries the pins hold, and whether an entry counts as tracked.
+        static int PinList(int which, uintptr_t* out, int max);
+        static bool IsTrackedEntry(uintptr_t e);
+
         // Fresh character-indexed handles: 0 = Kliff, 1 = Damiane, 2 = Oongka.
         // Unavailable/unidentified characters return 0; index 0 is NOT the active-player slot.
         static uintptr_t GetActor(int index);

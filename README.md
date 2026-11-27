@@ -4,7 +4,7 @@
 [![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-Crimson%20Desert%20Trainer-DA8E35)](https://www.nexusmods.com/crimsondesert/mods/4558)
 [![Latest release](https://img.shields.io/github/v/release/RipXic/CrimsonDesertTrainer?label=latest)](https://github.com/RipXic/CrimsonDesertTrainer/releases/latest)
 
-Source code of **Crimson Desert Trainer 1.0.0 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.06.00 /
+Source code of **Crimson Desert Trainer 1.0.1 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.06.00 /
 build 1.0.0.3840). This is exactly the code of the release on Nexus Mods: `xinput1_4.dll` (the loader) and `native.dll`
 (the trainer).
 
@@ -23,9 +23,10 @@ Pick the **Mod Updates** role there to get a ping for every new version.
 
 | Version | Game version | Release | SHA-256 of the zip |
 |---|---|---|---|
-| **1.0.0 beta** (latest) | 2.06.00 (1.0.0.3840) | [v1.0.0](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.0) | `c9eb7eccb1701e204e175d6a68afecc65bd0bd6cf776a4e6289e6a5e31a84190` |
+| **1.0.1 beta** (latest) | 2.06.00 (1.0.0.3840) | [v1.0.1](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.1) | `70a18357e8f2616bc1b91294eb70ad4bd541501cd58db5b0f88effb0da9d982a` |
+| 1.0.0 beta | 2.06.00 (1.0.0.3840) | [v1.0.0](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.0) | `c9eb7eccb1701e204e175d6a68afecc65bd0bd6cf776a4e6289e6a5e31a84190` |
 
-Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.0.zip` in PowerShell.
+Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.1.zip` in PowerShell.
 
 ## Features
 | Page | What it does |
@@ -36,12 +37,17 @@ Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.0.zip` in PowerShell.
 | World | Game speed, freeze / set time of day, finish or shorten camp missions, weather presets, rain / snow / dust, wind, clouds, fog |
 | Travel | Teleport to the map marker, bookmarks, Abyss Nexus travel to anywhere |
 | Inventory | Silver and camp currency, items don't decrease, add any item, sealed artifacts, restore lost quest items, merge stacks, bigger storage and stacks |
-| Items | Item catalog with the game's own icons, your items, add items, forge, blessings, custom items, pets, dye |
+| Items | Item catalog with the game's own icons, your items, add items, forge, blessings, custom items, pets |
 | Skills | Lend skills you have not learned yet (the real skill tree and your save stay unchanged) |
-| Appearance | Live Transmog |
 | Camp | Greymane camp resources |
 | Guard | Save backups and the game's save-error guard |
-| Info | Trainer and game version, which options work on your game version, trainer report |
+| Settings | Language (13 languages), the key that opens the panel, FPS counter, classic or painted look, trainer and game version, which options work on your game version, trainer report |
+
+## Languages
+The panel is translated into Simplified and Traditional Chinese, Japanese, Korean, Russian, Polish, German, French,
+Italian, Spanish, Brazilian Portuguese and Turkish (Settings > Language). The translations are machine-made drafts in
+`data/lang/<code>.json` - corrections are welcome. To add a language, copy `_template.json`; `data/lang/README.txt`
+explains the format. Item, character and place names come from the game and stay as the game shows them.
 
 ## What the files do
 - **xinput1_4.dll** (`proxy/xinput_proxy.cpp`): copied with the `CrimsonTrainer` folder into the game's `bin64` folder (see
@@ -49,7 +55,7 @@ Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.0.zip` in PowerShell.
   controller call on, unchanged, to Windows' own `xinput1_4.dll` (System32) - or to `xinput1_4_chain.dll` if you kept another
   mod's - loads other mods (`*.asi` in `bin64`, `bin64\scripts`, `bin64\plugins`, `*.dll` in `bin64\mods`) and loads
   `CrimsonTrainer\native.dll`, only inside `CrimsonDesert.exe`. No separate program runs and nothing is injected from outside.
-- **native.dll** (`src/`) draws the INSERT panel with Dear ImGui over the game's DirectX 12 swapchain and applies the cheats
+- **native.dll** (`src/`) draws the panel (INSERT by default) with Dear ImGui over the game's DirectX 12 swapchain and applies the cheats
   through the game's own engine objects and functions, hooked with MinHook. The engine layer (`src/trinity/`) is ported from
   Trinity (see credits). After a game update it checks the new version at start (`src/heal.cpp`): options it can confirm
   stay on, the others wait for a trainer update.
@@ -61,10 +67,10 @@ Requirements: Windows 10/11 x64, Visual Studio 2022 or newer with **Desktop deve
 
 ```
 build.bat
-python package.py 1.0.0
+python package.py 1.0.1
 ```
 `build.bat` builds `bin\native.dll` and `bin\xinput1_4.dll`. `package.py` puts them with `data\` (the panel layout, signatures,
-skin) into `release\package\` and zips it as `release\CrimsonDesertTrainer_1.0.0.zip` - the same layout as the download.
+skin) into `release\package\` and zips it as `release\CrimsonDesertTrainer_1.0.1.zip` - the same layout as the download.
 
 ## Credits
 - **[Trinity](https://github.com/XeTrinityz/Trinity)** by XeTrinityz (MIT), with the vTweak work of

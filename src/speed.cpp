@@ -63,7 +63,14 @@ void call_orig(void* fn, uintptr_t comp, float* pDt) {
     if (!fn) return;
     __try { reinterpret_cast<LocoFn>(fn)(comp, pDt); } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
+// comp -> proxy moved with game updates (0x298 / 0x2B8 / 0x2C0 so far). It is also learned live: the slot of a loco comp
+// that holds the controlled proxy (speed_loco), so a new layout heals by itself.
+std::atomic<uintptr_t> g_learnedProxyOff{0};
 uintptr_t proxy_of(uintptr_t comp) {
+    if (const uintptr_t lo = g_learnedProxyOff.load(std::memory_order_relaxed)) {
+        uint64_t p = 0; if (raw64(comp + lo, p) && p > 0x10000000ull && p < 0x7FFFFFFFFFF0ull) return (uintptr_t)p;
+        return 0;
+    }
     for (uintptr_t o : kProxyOffs) { uint64_t p = 0; if (raw64(comp + o, p) && p > 0x10000000ull && p < 0x7FFFFFFFFFF0ull) return (uintptr_t)p; }
     return 0;
 }
@@ -183,6 +190,16 @@ void speed_loco(uintptr_t comp, float* pDt, void* orig, uintptr_t ctlProxy, bool
     g_calls.fetch_add(1, std::memory_order_relaxed);
     if (now - g_keysAt.load(std::memory_order_relaxed) > 500) refresh_keys(now);
 
+    if (ctlProxy && comp && !g_learnedProxyOff.load(std::memory_order_relaxed) && (g_calls.load(std::memory_order_relaxed) & 15) == 0) {
+        for (uintptr_t o = 0x100; o <= 0x600; o += 8) {
+            uint64_t v = 0;
+            if (raw64(comp + o, v) && v == ctlProxy) {
+                g_learnedProxyOff.store(o, std::memory_order_relaxed);
+                log("[speed] loco comp -> proxy offset learned: +0x%llX (built in: 0x2C0 / 0x2B8 / 0x298)", (unsigned long long)o);
+                break;
+            }
+        }
+    }
     const uintptr_t proxy = comp ? proxy_of(comp) : 0;
     const uint32_t key = key_of_proxy(proxy);
     uint32_t ctlKey = g_ctlKey.load(std::memory_order_relaxed);

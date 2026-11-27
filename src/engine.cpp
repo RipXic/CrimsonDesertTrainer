@@ -6,6 +6,7 @@
 #include "common.h"
 #include <fstream>
 #include <thread>
+#include <map>
 #include "trinity/core/state.h"
 #include "trinity/core/version_detect.h"
 #include "trinity/game/player.h"
@@ -20,6 +21,7 @@
 #include "trinity/hooks/dualsense.h"
 #include <map>
 #include <thread>
+#include <map>
 
 using namespace trinity;
 using namespace trinity::game;
@@ -32,7 +34,7 @@ std::atomic<float> g_glideSpeed{2.0f}, g_glideLift{0.0f};
 std::atomic<bool> g_mountSpeedOn{false};                   // separate horse / mount speed (teleport.cpp hkLocoStep)
 std::atomic<float> g_mountSpeedMult{2.0f};
 std::atomic<bool> g_runSprintOnly{true};                  // super run only while sprinting (teleport.cpp hkLocoStep)
-std::atomic<float> g_runSprintMin{6.0f}   // measured 11/01: walk ~2.4, jog ~11-14, sprint ~18-19 desired m/s
+std::atomic<float> g_runSprintMin{3.0f}   // 2.06 (11/27): jog ~5, sprint ~10 m/s (11/01 build: walk ~2.4, jog ~11-14, sprint ~18-19)
                                        , g_lastRunSpeed{0.0f};
 std::atomic<bool> g_trueFlight{false}, g_trueFlightActive{false};
 std::atomic<int> g_counterVk{VK_LBUTTON};

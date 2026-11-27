@@ -1,11 +1,12 @@
-Crimson Desert Trainer 1.0.0 beta
+Crimson Desert Trainer 1.0.1 beta
 ================================
 
 Single player only. Personal use. BETA.
 
 This folder goes into the game's bin64 folder, next to xinput1_4.dll (see INSTALL.txt in the zip).
 Start the game from Steam as usual: the game loads the trainer by itself.
-In game press INSERT to open or close the trainer (controller: LB + D-pad Down).
+In game press INSERT to open or close the trainer (controller: LB + D-pad Down). Settings > Panel key changes
+the key, Settings > Language the language (lang\README.txt explains how to translate).
 
 Back up your saves first: options that change your character (items, skills, mounts, forge)
 end up in your save because the game saves them itself.

@@ -382,32 +382,32 @@ void draw_guard_tab() {
     extern ImFont* g_font_bold;
     auto header = [](const char* s) { ImGui::Spacing(); if (g_font_bold) ImGui::PushFont(g_font_bold); ImGui::TextUnformatted(s); if (g_font_bold) ImGui::PopFont(); ImGui::Separator(); };
     bool tx = tx_active();
-    header("Error 298648703 guard");
-    ImGui::TextColored(tx ? ImVec4(0.95f, 0.71f, 0.27f, 1) : ImVec4(0.37f, 0.83f, 0.55f, 1), tx ? "Game is committing a transaction - trainer writes wait" : "Quiet - trainer writes go straight through");
+    header(tr("Error 298648703 guard"));
+    ImGui::TextColored(tx ? ImVec4(0.95f, 0.71f, 0.27f, 1) : ImVec4(0.37f, 0.83f, 0.55f, 1), "%s", tx ? tr("Game is committing a transaction - trainer writes wait") : tr("Quiet - trainer writes go straight through"));
     size_t pend; { std::lock_guard<std::mutex> lk(g_j_mtx); pend = g_pending.size(); }
     size_t nev; { std::lock_guard<std::mutex> lk(g_e_mtx); nev = g_events.size(); }
-    ImGui::Text("Commits seen: %llu   Queued now: %zu   Queued total: %llu   Flushed: %llu", (unsigned long long)g_commit_count.load(), pend,
+    ImGui::Text(tr("Commits seen: %llu   Queued now: %zu   Queued total: %llu   Flushed: %llu"), (unsigned long long)g_commit_count.load(), pend,
                 (unsigned long long)g_queued_total.load(), (unsigned long long)g_flushed_total.load());
-    ImGui::Text("Errors caught this session: %zu   Raise sites in game code: %zu", nev, g_sites.size());
-    ImGui::SetNextItemWidth(160); ImGui::SliderInt("Quiet time after a commit (ms)", &g_cfg.tx_cooldown_ms, 100, 2000);
+    ImGui::Text(tr("Errors caught this session: %zu   Raise sites in game code: %zu"), nev, g_sites.size());
+    ImGui::SetNextItemWidth(160); ImGui::SliderInt(trl("Quiet time after a commit (ms)###quietms").c_str(), &g_cfg.tx_cooldown_ms, 100, 2000);
 
-    header("Watched game functions");
-    if (g_watch_n == 0) ImGui::TextDisabled("None yet - their signatures did not resolve on this build (see the log).");
+    header(tr("Watched game functions"));
+    if (g_watch_n == 0) ImGui::TextDisabled("%s", tr("None yet - their signatures did not resolve on this build (see the log)."));
     for (int i = 0; i < g_watch_n; ++i)
-        ImGui::BulletText("%s  %s  (%llu calls)", g_watch[i].reporter ? "[error]" : "[commit]", g_watch[i].sig.c_str(), (unsigned long long)g_watch[i].calls.load());
+        ImGui::BulletText(tr("%s  %s  (%llu calls)"), g_watch[i].reporter ? tr("[error]") : tr("[commit]"), g_watch[i].sig.c_str(), (unsigned long long)g_watch[i].calls.load());
 
-    header("Saves");
-    ImGui::TextDisabled("Last backup: %s", g_last_backup.empty() ? "(running...)" : g_last_backup.c_str());
-    if (ImGui::Button("Back up saves now")) std::thread([]() { json r = do_backup("manual"); toast(r["ok"].get<bool>() ? "Saves backed up" : "Backup failed: " + r["message"].get<std::string>()); }).detach();
+    header(tr("Saves"));
+    ImGui::TextDisabled(tr("Last backup: %s"), g_last_backup.empty() ? tr("(running...)") : g_last_backup.c_str());
+    if (ImGui::Button(tr("Back up saves now"))) std::thread([]() { json r = do_backup("manual"); toast(r["ok"].get<bool>() ? "Saves backed up" : "Backup failed: " + r["message"].get<std::string>()); }).detach();
 
     if (nev) {
-        header("Last caught error");
+        header(tr("Last caught error"));
         ErrEvent e; { std::lock_guard<std::mutex> lk(g_e_mtx); e = g_events.back(); }
-        ImGui::TextWrapped("Code %u via %s, %s. Last trainer feature: %s", e.code, e.sig.c_str(), e.depth ? "inside a commit" : "outside a commit",
-                           e.last_feature.empty() ? "(none)" : e.last_feature.c_str());
+        ImGui::TextWrapped(tr("Code %u via %s, %s. Last trainer feature: %s"), e.code, e.sig.c_str(), e.depth ? tr("inside a commit") : tr("outside a commit"),
+                           e.last_feature.empty() ? tr("(none)") : e.last_feature.c_str());
     }
 
-    header("Recent trainer writes");
+    header(tr("Recent trainer writes"));
     ImGui::BeginChild("##journal", ImVec2(0, 0), ImGuiChildFlags_Borders);
     {
         std::lock_guard<std::mutex> lk(g_j_mtx);
@@ -415,7 +415,7 @@ void draw_guard_tab() {
         size_t st = g_journal.size() > 60 ? g_journal.size() - 60 : 0;
         for (size_t i = g_journal.size(); i-- > st;) {
             auto& j = g_journal[i];
-            ImGui::Text("%5llus  %-22s %s  %s -> %s%s", (unsigned long long)((now - j.t) / 1000), j.who.c_str(), hexstr(j.addr).c_str(), j.before.c_str(), j.after.c_str(), j.queued ? "  (waited)" : "");
+            ImGui::Text("%5llus  %-22s %s  %s -> %s%s", (unsigned long long)((now - j.t) / 1000), j.who.c_str(), hexstr(j.addr).c_str(), j.before.c_str(), j.after.c_str(), j.queued ? (std::string("  ") + tr("(waited)")).c_str() : "");
         }
     }
     ImGui::EndChild();

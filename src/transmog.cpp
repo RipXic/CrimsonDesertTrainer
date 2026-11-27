@@ -2162,16 +2162,17 @@ bool page_draw_impl(bool* visible) {
         pd->AddRect(ImVec2(px0, py0), ImVec2(px1, py1), rgb(0x0B0B0D, .85f * pa), 0.f, 0, S(3));
         pd->AddRect(ImVec2(px0 + S(3), py0 + S(3)), ImVec2(px1 - S(3), py1 - S(3)), rgb(kGold, .18f * pa), 0.f, 0, 1.f);
         frame_gold(pd, ImVec2(px0, py0), ImVec2(px1, py1), S(2.f), pa);
-        pd->AddText(ImVec2(px0 + S(4), py0 - S(26)), rgb(kGold, pa), "PREVIEW");   // title above the frame: the interior stays clear
+        pd->AddText(ImVec2(px0 + S(4), py0 - S(26)), rgb(kGold, pa), tr("PREVIEW"));   // title above the frame: the interior stays clear
         // control bar centred under the frame
         const float bw = std::clamp(S(620), S(360), std::max(S(360), X - W - S(40))), bh = barH;
         const float bx = std::clamp((px0 + px1 - bw) * .5f, W + S(20), std::max(W + S(20), X - bw - S(16)));
         const float by = std::min(py1 + barGap, H - bh - S(8));
         {
             const std::string err = g_pvErr;
-            const char* sub = !g_pvAuto ? "preview camera off (checkbox on the left) - the frame still follows Kliff"
-                            : !err.empty() ? err.c_str() : tracked ? "drag to turn  -  Q / E or right stick to orbit"
-                            : "drag to turn  -  Q / E to orbit  -  (position not read: frame at the screen centre)";
+            const std::string errTr = tr_msg(err);
+            const char* sub = !g_pvAuto ? tr("preview camera off (checkbox on the left) - the frame still follows Kliff")
+                            : !err.empty() ? errTr.c_str() : tracked ? tr("drag to turn  -  Q / E or right stick to orbit")
+                            : tr("drag to turn  -  Q / E to orbit  -  (position not read: frame at the screen centre)");
             const ImVec2 ts = ImGui::CalcTextSize(sub);
             pd->AddText(ImVec2(std::max(W + S(20), (px0 + px1 - ts.x) * .5f), std::min(by + bh + S(4), H - ts.y - S(2))), rgb(kBone, .55f * pa), sub);
         }
@@ -2207,19 +2208,19 @@ bool page_draw_impl(bool* visible) {
             if (!g_pvAuto) ImGui::BeginDisabled();
             if (ImGui::Button("<<##pv", ImVec2(b, hgt))) g_pvYawStep = g_pvYawStep.load() - 2.f * k45;
             ImGui::SameLine(); if (ImGui::Button("<##pv", ImVec2(b, hgt))) g_pvYawStep = g_pvYawStep.load() - k45 * .5f;
-            ImGui::SameLine(); if (ImGui::Button("Face me##pv", ImVec2(bwide, hgt))) g_pvReq = 3;
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Turn the camera so Kliff faces you");
+            ImGui::SameLine(); if (ImGui::Button(trl("Face me##pv").c_str(), ImVec2(bwide, hgt))) g_pvReq = 3;
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Turn the camera so Kliff faces you"));
             ImGui::SameLine(); if (ImGui::Button(">##pv", ImVec2(b, hgt))) g_pvYawStep = g_pvYawStep.load() + k45 * .5f;
             ImGui::SameLine(); if (ImGui::Button(">>##pv", ImVec2(b, hgt))) g_pvYawStep = g_pvYawStep.load() + 2.f * k45;
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Turn the camera around Kliff (the game camera; it goes back when you close this page)");
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Turn the camera around Kliff (the game camera; it goes back when you close this page)"));
             ImGui::SameLine(0, gapW);
             for (int i = 0; i < kPvNumPresets; ++i) {
                 if (i) ImGui::SameLine();
                 const bool on = g_pvFrame.load() == i;
                 if (on) ImGui::PushStyleColor(ImGuiCol_Text, rgbv(kGoldHi));
-                char id[32]; sprintf_s(id, "%s##pvf%d", kPvPresets[i].label, i);
+                char id[128]; snprintf(id, sizeof id, "%s##pvf%d", tr(kPvPresets[i].label), i);
                 if (ImGui::Button(id, ImVec2(bwide, hgt))) { g_pvFrame = i; g_pvReq = 4; }
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Camera angle: %s", kPvPresets[i].tip);
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip(tr("Camera angle: %s"), tr(kPvPresets[i].tip));
                 if (on) ImGui::PopStyleColor();
             }
             if (!g_pvAuto) ImGui::EndDisabled();
@@ -2228,7 +2229,7 @@ bool page_draw_impl(bool* visible) {
         ImGui::PopStyleColor(6);
     }
     if (a < .2f) {   // peeking: only a faint backdrop + a hint, nothing covers the character
-        ImGui::GetForegroundDrawList()->AddText(ImVec2(S(34), S(30)), rgb(kGold, .6f), "TRANSMOG  -  peek");
+        ImGui::GetForegroundDrawList()->AddText(ImVec2(S(34), S(30)), rgb(kGold, .6f), tr("TRANSMOG  -  peek"));
         return true;
     }
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, a);
@@ -2255,11 +2256,11 @@ bool page_draw_impl(bool* visible) {
 
     // header
     if (g_font_title) ImGui::PushFont(g_font_title);
-    ImGui::SetWindowFontScale(1.4f); ImGui::TextUnformatted("TRANSMOG"); ImGui::SetWindowFontScale(kPageFont);
+    ImGui::SetWindowFontScale(1.4f); ImGui::TextUnformatted(tr("TRANSMOG")); ImGui::SetWindowFontScale(kPageFont);
     if (g_font_title) ImGui::PopFont();
     if (page_dirty()) {   // 11-08: "not applied" badge next to the title
         const ImVec2 tmin = ImGui::GetItemRectMin(), tmax = ImGui::GetItemRectMax();
-        const char* bt = "NOT APPLIED"; const ImVec2 bs = ImGui::CalcTextSize(bt);
+        const char* bt = tr("NOT APPLIED"); const ImVec2 bs = ImGui::CalcTextSize(bt);
         const ImVec2 b0(tmax.x + S(16), (tmin.y + tmax.y - bs.y) * .5f - S(4)), b1(b0.x + bs.x + S(16), b0.y + bs.y + S(8));
         dl->AddRectFilled(b0, b1, rgb(0x3A2E14, .95f)); frame_gold(dl, b0, b1, S(1.f), 1.f);
         dl->AddText(ImVec2(b0.x + S(8), b0.y + S(4)), rgb(kGoldHi), bt);
@@ -2267,7 +2268,7 @@ bool page_draw_impl(bool* visible) {
     { const ImVec2 c = ImGui::GetCursorScreenPos(); dl->AddLine(ImVec2(c.x, c.y), ImVec2(c.x + S(150), c.y), rgb(kGold), S(1.5f));
       dl->AddLine(ImVec2(c.x + S(150), c.y), ImVec2(c.x + W - S(68), c.y), rgb(kGold, .25f), 1.f); }
     ImGui::Dummy(ImVec2(0, S(4)));
-    ImGui::TextDisabled("Appearance   -   your gear keeps its stats");
+    ImGui::TextDisabled("%s", tr("Appearance   -   your gear keeps its stats"));
     ImGui::Dummy(ImVec2(0, S(6)));
 
     // slot tabs (worn item icons)
@@ -2289,9 +2290,9 @@ bool page_draw_impl(bool* visible) {
                 dl->AddCircleFilled(ImVec2(mx.x - S(8), mn.y + S(8)), S(5), rgb(kGoldHi)); dl->AddCircle(ImVec2(mx.x - S(8), mn.y + S(8)), S(5), rgb(kInk), 0, S(1.5f));
             }
         }
-        const ImVec2 ts = ImGui::CalcTextSize(kSlots[i].name);
+        const ImVec2 ts = ImGui::CalcTextSize(tr(kSlots[i].name));
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (tsz - ts.x) * .5f);
-        ImGui::TextColored(g_pgSlot == i ? rgbv(kGoldHi) : rgbv(0x8C8676), "%s", kSlots[i].name);
+        ImGui::TextColored(g_pgSlot == i ? rgbv(kGoldHi) : rgbv(0x8C8676), "%s", tr(kSlots[i].name));
         ImGui::EndGroup();
     }
     // LB/RB switch slots
@@ -2311,19 +2312,20 @@ bool page_draw_impl(bool* visible) {
         if (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceLeft, false)) pick_look(s, Look{});
         else if (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false)) pick_look(s, Look{ "hidden", "" });
     }
-    if (!w) ImGui::TextDisabled("Nothing worn in this slot.");
+    if (!w) ImGui::TextDisabled("%s", tr("Nothing worn in this slot."));
     else {
         ImGui::Text("%s", w->name.c_str());
-        ImGui::SameLine(); ImGui::TextDisabled("   look:"); ImGui::SameLine();
-        ImGui::TextColored(rgbv(kGoldHi), "%s", kept.mode == "hidden" ? "Hidden" : kept.mode == "item" ? item_name(type_of_key(kept.donor)).c_str() : "Original");
+        ImGui::SameLine(); ImGui::TextDisabled("   %s", tr("look:")); ImGui::SameLine();
+        ImGui::TextColored(rgbv(kGoldHi), "%s", kept.mode == "hidden" ? tr("Hidden") : kept.mode == "item" ? item_name(type_of_key(kept.donor)).c_str() : tr("Original"));
     }
     // search + category
-    ImGui::SetNextItemWidth(S(220)); ImGui::InputTextWithHint("##pgq", "Search...", g_pgQ, sizeof g_pgQ);
+    ImGui::SetNextItemWidth(S(220)); ImGui::InputTextWithHint("##pgq", tr("Search..."), g_pgQ, sizeof g_pgQ);
     for (int c = 0; c < 6; ++c) {
         ImGui::SameLine(0, c ? S(4) : S(12));
         const bool on = g_pgCat == c;
         if (on) ImGui::PushStyleColor(ImGuiCol_Text, rgbv(kGoldHi));
-        if (ImGui::SmallButton(kCatNames[c])) g_pgCat = c;
+        ImGui::PushID(c); const bool catClicked = ImGui::SmallButton(tr(kCatNames[c])); ImGui::PopID();
+        if (catClicked) g_pgCat = c;
         if (on) { ImGui::PopStyleColor(); const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax(); dl->AddLine(ImVec2(a.x, b.y), b, rgb(kGold), S(1.5f)); }
     }
 
@@ -2339,10 +2341,10 @@ bool page_draw_impl(bool* visible) {
     if (w) {
         next(); { const int r = tile("orig", w->icon.c_str(), false, kept.mode.empty(), gsz);
             if (r == 1) pick_look(s, Look{});
-            else if (r == 2) { hoverKey = "\x01orig"; hoverName = "Original - " + w->name; } }
+            else if (r == 2) { hoverKey = "\x01orig"; hoverName = std::string(tr("Original")) + " - " + w->name; } }
         next(); { const int r = tile("hid", nullptr, true, kept.mode == "hidden", gsz);
             if (r == 1) pick_look(s, Look{ "hidden", "" });
-            else if (r == 2) { hoverKey = "\x01hid"; hoverName = "Hidden"; } }
+            else if (r == 2) { hoverKey = "\x01hid"; hoverName = tr("Hidden"); } }
         std::string q = g_pgQ; for (auto& c : q) c = (char)tolower((unsigned char)c);
         auto it = g_cat.find(kSlots[s].equip);
         if (it != g_cat.end()) for (auto& c : it->second) {
@@ -2354,7 +2356,7 @@ bool page_draw_impl(bool* visible) {
             if (r == 1) pick_look(s, Look{ "item", c.key });
             else if (r == 2) { hoverKey = c.key; hoverName = c.name; }
         }
-        if (!g_catReady) ImGui::TextDisabled("Reading the item table...");
+        if (!g_catReady) ImGui::TextDisabled("%s", tr("Reading the item table..."));
     }
     ImGui::EndChild();
     if (g_pgCompare) ImGui::EndDisabled();
@@ -2376,11 +2378,11 @@ bool page_draw_impl(bool* visible) {
     // name strip
     { const ImVec2 c = ImGui::GetCursorScreenPos(); dl->AddLine(c, ImVec2(c.x + W - S(68), c.y), rgb(kGold, .25f), 1.f); }
     ImGui::Dummy(ImVec2(0, S(2)));
-    if (!hoverName.empty()) ImGui::TextColored(rgbv(kGoldHi), "%s", hoverName.c_str()); else ImGui::TextDisabled("%s", g_pgMsg.empty() ? "Hover to preview, click to keep." : g_pgMsg.c_str());
+    if (!hoverName.empty()) ImGui::TextColored(rgbv(kGoldHi), "%s", hoverName.c_str()); else ImGui::TextDisabled("%s", g_pgMsg.empty() ? tr("Hover to preview, click to keep.") : tr_msg(g_pgMsg).c_str());
 
     // presets
     ImGui::SetNextItemWidth(S(170));
-    if (ImGui::BeginCombo("##pgpre", "Outfits...")) {
+    if (ImGui::BeginCombo("##pgpre", tr("Outfits..."))) {
         for (auto& [name, v] : g_presets.items()) if (ImGui::Selectable(name.c_str())) {
             auto want = looks_from(v); std::string e; sync_rows(want, e); g_live = want; refresh_all_worn();   // pending until Apply
             for (int i = 0; i < kNumSlots; ++i) g_pgKept[i] = kept_for(i);
@@ -2388,10 +2390,10 @@ bool page_draw_impl(bool* visible) {
         }
         ImGui::EndCombo();
     }
-    ImGui::SameLine(); ImGui::SetNextItemWidth(S(150)); ImGui::InputTextWithHint("##pgpn", "Outfit name", g_pgPreset, sizeof g_pgPreset);
-    ImGui::SameLine(); if (ImGui::Button("Save outfit") && g_pgPreset[0]) { g_presets[g_pgPreset] = looks_json(g_live); save_cfg(); g_pgMsg = std::string("Saved outfit \"") + g_pgPreset + "\""; }
+    ImGui::SameLine(); ImGui::SetNextItemWidth(S(150)); ImGui::InputTextWithHint("##pgpn", tr("Outfit name"), g_pgPreset, sizeof g_pgPreset);
+    ImGui::SameLine(); if (ImGui::Button(trl("Save outfit###pgsave").c_str()) && g_pgPreset[0]) { g_presets[g_pgPreset] = looks_json(g_live); save_cfg(); g_pgMsg = std::string("Saved outfit \"") + g_pgPreset + "\""; }
     // buttons
-    if (ImGui::Button("Revert", ImVec2(S(110), 0))) {
+    if (ImGui::Button(trl("Revert###pgrevert").c_str(), ImVec2(S(110), 0))) {
         g_pgShown.clear(); g_pgShownSlot = -1; g_pgHoverKey.clear(); if (g_pgCompare) g_pgCompare = false;
         page_back_to_entry("Revert"); g_pgMsg = "Back to the applied looks";
     }
@@ -2403,26 +2405,26 @@ bool page_draw_impl(bool* visible) {
         if (g_pgCompare) { for (int i = 0; i < kNumSlots; ++i) show_look(i, g_pgKept[i], false); g_pgCompare = false; }
         g_saved = g_live; save_cfg(); g_pgEntry = g_live; open = false; g_pgConfirm = false; log("[transmog] page: Apply - looks saved");
     };
-    if (ImGui::Button(dirty ? "Apply *" : "Apply", ImVec2(S(130), 0))) apply_now();
+    if (ImGui::Button(dirty ? trl("Apply *###pgapply").c_str() : trl("Apply###pgapply").c_str(), ImVec2(S(130), 0))) apply_now();
     ImGui::PopStyleColor(2);
-    ImGui::SameLine(); if (ImGui::Button("Close", ImVec2(S(110), 0))) { if (dirty) g_pgConfirm = true; else open = false; }
+    ImGui::SameLine(); if (ImGui::Button(trl("Close###pgclose").c_str(), ImVec2(S(110), 0))) { if (dirty) g_pgConfirm = true; else open = false; }
     // second row (11-06: the single row was clipped on the right)
     if (g_pgCompare) { ImGui::PushStyleColor(ImGuiCol_Button, rgbv(0x3A2E14)); ImGui::PushStyleColor(ImGuiCol_Text, rgbv(kGoldHi)); }
-    if (ImGui::Button(g_pgCompare ? "Compare: original" : "Compare", ImVec2(S(150), 0))) {
+    if (ImGui::Button(g_pgCompare ? trl("Compare: original###pgcmp").c_str() : trl("Compare###pgcmp").c_str(), ImVec2(S(150), 0))) {
         g_pgCompare = !g_pgCompare;
         if (!g_pgShown.empty() && g_pgShownSlot >= 0) { g_pgShown.clear(); g_pgShownSlot = -1; g_pgHoverKey.clear(); }
         for (int i = 0; i < kNumSlots; ++i) if (!g_pgKept[i].mode.empty()) show_look(i, g_pgCompare ? Look{} : g_pgKept[i], false);
     }
     if (g_pgCompare) ImGui::PopStyleColor(2);
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Switch the character between your original gear and the picked looks.");
-    ImGui::SameLine(); if (ImGui::Checkbox("Show all bodies", &g_pgAllBodies)) { g_anyBody = g_pgAllBodies; page_cfg_save(); }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Off: only looks made for this character's body (female pieces don't show on Kliff/Oongka).");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Switch the character between your original gear and the picked looks."));
+    ImGui::SameLine(); if (ImGui::Checkbox(trl("Show all bodies###pgbodies").c_str(), &g_pgAllBodies)) { g_anyBody = g_pgAllBodies; page_cfg_save(); }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Off: only looks made for this character's body (female pieces don't show on Kliff/Oongka)."));
     ImGui::SameLine(); { bool pv = g_pvAuto;   // 11-08: the preview camera (v2 framing) - replaces the dead dye-camera checkbox
-        if (ImGui::Checkbox("Preview camera", &pv)) { g_pvAuto = pv; page_cfg_save(); if (pv) { g_pvFrame = g_pvTune.auto_frame ? pv_preset_for_slot(g_pgSlot) : 0; g_pvReq = 1; } else g_pvReq = 2; } }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Frames Kliff in the preview window (the game camera; it goes back exactly when you close this page).");
-    if (dirty) ImGui::TextColored(rgbv(kGoldHi), "Unsaved changes - Apply to keep them, Close / Revert to undo");
+        if (ImGui::Checkbox(trl("Preview camera###pgpvcam").c_str(), &pv)) { g_pvAuto = pv; page_cfg_save(); if (pv) { g_pvFrame = g_pvTune.auto_frame ? pv_preset_for_slot(g_pgSlot) : 0; g_pvReq = 1; } else g_pvReq = 2; } }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Frames Kliff in the preview window (the game camera; it goes back exactly when you close this page)."));
+    if (dirty) ImGui::TextColored(rgbv(kGoldHi), "%s", tr("Unsaved changes - Apply to keep them, Close / Revert to undo"));
     ImGui::PushStyleColor(ImGuiCol_Text, rgbv(0x8C8676));
-    ImGui::TextWrapped("Alt / LT peek    Drag right side = turn    Q E / right stick orbit    X Original  Y Hidden    LB RB slot    Esc / B close    %s toggles this page", g_pgKey == VK_F9 ? "F9" : "hotkey");
+    ImGui::TextWrapped(tr("Alt / LT peek    Drag right side = turn    Q E / right stick orbit    X Original  Y Hidden    LB RB slot    Esc / B close    %s toggles this page"), g_pgKey == VK_F9 ? "F9" : tr("hotkey"));
     ImGui::PopStyleColor();
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
         if (g_pgConfirm) g_pgConfirm = false;          // Esc on the question = keep editing
@@ -2439,15 +2441,15 @@ bool page_draw_impl(bool* visible) {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, S(1.f)); ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(26), S(22)));
         if (ImGui::Begin("##tm_confirm", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::SetWindowFontScale(kPageFont);
-            ImGui::TextColored(rgbv(kGoldHi), "Keep your new looks?");
+            ImGui::TextColored(rgbv(kGoldHi), "%s", tr("Keep your new looks?"));
             ImGui::Dummy(ImVec2(0, S(2)));
-            ImGui::TextWrapped("You picked looks you haven't applied. Apply keeps them; Discard puts your applied looks back.");
+            ImGui::TextWrapped("%s", tr("You picked looks you haven't applied. Apply keeps them; Discard puts your applied looks back."));
             ImGui::Dummy(ImVec2(0, S(6)));
             ImGui::PushStyleColor(ImGuiCol_Button, rgbv(0x3A2E14)); ImGui::PushStyleColor(ImGuiCol_ButtonHovered, rgbv(0x5A4720));
-            if (ImGui::Button("Apply and close", ImVec2(S(170), 0))) apply_now();
+            if (ImGui::Button(trl("Apply and close###cfapply").c_str(), ImVec2(S(170), 0))) apply_now();
             ImGui::PopStyleColor(2);
-            ImGui::SameLine(); if (ImGui::Button("Discard", ImVec2(S(120), 0))) { g_pgConfirm = false; open = false; }
-            ImGui::SameLine(); if (ImGui::Button("Keep editing", ImVec2(S(150), 0))) g_pgConfirm = false;
+            ImGui::SameLine(); if (ImGui::Button(trl("Discard###cfdiscard").c_str(), ImVec2(S(120), 0))) { g_pgConfirm = false; open = false; }
+            ImGui::SameLine(); if (ImGui::Button(trl("Keep editing###cfkeep").c_str(), ImVec2(S(150), 0))) g_pgConfirm = false;
         }
         ImGui::End();
         ImGui::PopStyleVar(2); ImGui::PopStyleColor(2);
@@ -2459,6 +2461,7 @@ bool page_draw_impl(bool* visible) {
 }  // namespace
 
 bool transmog_page_draw(bool* visible) {   // panel.cpp calls this first: true = the page drew instead of the trainer window
+    if (WB_PUBLIC) return false;           // public build: Transmog page off until the real transmog + dye system
     const bool drew = page_draw_impl(visible);
     // 11-06 11:05 mouse lock: the page edge lives in a shared mapping that survives hot reloads; whenever the page is NOT the
     // thing on screen (main trainer window), clear it every frame so the host never starts a camera drag over the trainer.
@@ -2470,7 +2473,7 @@ void transmog_page_hotkey() {   // game thread: hotkey edge + camera requests
     static bool was = false; static bool loaded = false;
     if (!loaded) { loaded = true; std::lock_guard<std::recursive_mutex> lk(g_m); page_cfg_load(); }
     const bool fg = [] { DWORD pid = 0; HWND w = GetForegroundWindow(); if (w) GetWindowThreadProcessId(w, &pid); return pid == GetCurrentProcessId(); }();
-    const bool down = fg && g_pgKey > 0 && (GetAsyncKeyState(g_pgKey) & 0x8000) != 0;
+    const bool down = !WB_PUBLIC && fg && g_pgKey > 0 && (GetAsyncKeyState(g_pgKey) & 0x8000) != 0;
     if (down && !was) { if (g_pgOpen) g_pgReq = 3; else { g_pgReq = 1; overlay_set_visible(true); } }   // 3 = ask first if picks aren't applied
     was = down;
     pv_tick();
@@ -2520,49 +2523,49 @@ void draw_transmog() {
     static ULONGLONG t0 = 0; static json st; static int sel = 0; static char q[64] = ""; static json looks; static std::string lastq = "~"; static int lastSel = -1; static std::string msg;
     const ULONGLONG now = GetTickCount64();
     if (now - t0 > 1000) { t0 = now; st = transmog_call("transmog.status", json::object()).value("data", json::object()); }
-    label("Transmog - your own looks (no other modder's code)");
-    if (primary("Open Transmog page", S(220))) transmog_page_call({ {"action", "open"} });
-    ImGui::SameLine(); ImGui::TextDisabled("game-style page, works anywhere (also F9)");
+    label(tr("Transmog - your own looks (no other modder's code)"));
+    if (primary(tr("Open Transmog page"), S(220))) transmog_page_call({ {"action", "open"} });
+    ImGui::SameLine(); ImGui::TextDisabled("%s", tr("game-style page, works anywhere (also F9)"));
     {   // TEST: open the game's own Dye / Barber page with no NPC (uipanel.cpp)
         static std::string pmsg;
-        if (ghost("Open Dye page (test)", S(200))) pmsg = ui_panel_call("ui.open_panel", { {"name", "DyeView"} }).value("message", std::string());
+        if (ghost(tr("Open Dye page (test)"), S(200))) pmsg = ui_panel_call("ui.open_panel", { {"name", "DyeView"} }).value("message", std::string());
         ImGui::SameLine();
-        if (ghost("Open Barber page (test)", S(200))) pmsg = ui_panel_call("ui.open_panel", { {"name", "BarberShopView"} }).value("message", std::string());
-        if (!pmsg.empty()) ImGui::TextDisabled("%s", pmsg.c_str());
+        if (ghost(tr("Open Barber page (test)"), S(200))) pmsg = ui_panel_call("ui.open_panel", { {"name", "BarberShopView"} }).value("message", std::string());
+        if (!pmsg.empty()) ImGui::TextDisabled("%s", tr_msg(pmsg).c_str());
     }
-    ImGui::TextDisabled("Pick a slot, then a look. The item keeps its stats. Re-equip the piece to see the new look.");
+    ImGui::TextDisabled("%s", tr("Pick a slot, then a look. The item keeps its stats. Re-equip the piece to see the new look."));
     const json bar = st.value("barber", json::object());
     bool bon = bar.value("wanted", false);
-    if (ImGui::Checkbox("Barber tab (experimental): adds a Transmog part to the game's barber page", &bon)) {
+    if (ImGui::Checkbox(tr("Barber tab (experimental): adds a Transmog part to the game's barber page"), &bon)) {
         json r = transmog_call("transmog.barber", { {"on", bon} }); msg = r.value("message", std::string());
     }
-    if (!bar.value("error", std::string()).empty()) ImGui::TextColored(rgbv(0xE0A040), "%s", bar.value("error", std::string()).c_str());
-    if (!msg.empty()) ImGui::TextDisabled("%s", msg.c_str());
-    for (int i = 0; i < kNumSlots; ++i) { if (i) ImGui::SameLine(); if (chip(kSlots[i].name, sel == i)) sel = i; }
+    if (!bar.value("error", std::string()).empty()) ImGui::TextColored(rgbv(0xE0A040), "%s", tr_msg(bar.value("error", std::string())).c_str());
+    if (!msg.empty()) ImGui::TextDisabled("%s", tr_msg(msg).c_str());
+    for (int i = 0; i < kNumSlots; ++i) { if (i) ImGui::SameLine(); ImGui::PushID(i); if (chip(tr(kSlots[i].name), sel == i)) sel = i; ImGui::PopID(); }
     const json worn = st.value("worn", json::array());
     const json* w = nullptr; for (auto& x : worn) if (x.value("equip_type", -1) == kSlots[sel].equip) { w = &x; break; }
-    if (!w) ImGui::TextDisabled("Nothing worn in this slot (or equipment not read yet).");
+    if (!w) ImGui::TextDisabled("%s", tr("Nothing worn in this slot (or equipment not read yet)."));
     else {
-        ImGui::Text("Wearing: %s", w->value("name", std::string()).c_str());
-        if (w->contains("look")) { const json& L = (*w)["look"]; ImGui::SameLine(); ImGui::TextColored(rgbv(0x60C080), "  look: %s", L.value("mode", std::string()) == "hidden" ? "Hidden" : L.value("donor_name", std::string()).c_str()); }
-        if (ghost("Original")) msg = transmog_call("transmog.preview", { {"slot", sel}, {"original", true}, {"save", true} }).value("message", std::string());
-        ImGui::SameLine(); if (ghost("Hidden")) msg = transmog_call("transmog.preview", { {"slot", sel}, {"hidden", true}, {"save", true} }).value("message", std::string());
+        ImGui::Text(tr("Wearing: %s"), w->value("name", std::string()).c_str());
+        if (w->contains("look")) { const json& L = (*w)["look"]; ImGui::SameLine(); ImGui::TextColored(rgbv(0x60C080), "  %s %s", tr("look:"), L.value("mode", std::string()) == "hidden" ? tr("Hidden") : L.value("donor_name", std::string()).c_str()); }
+        if (ghost(tr("Original"))) msg = transmog_call("transmog.preview", { {"slot", sel}, {"original", true}, {"save", true} }).value("message", std::string());
+        ImGui::SameLine(); if (ghost(tr("Hidden"))) msg = transmog_call("transmog.preview", { {"slot", sel}, {"hidden", true}, {"save", true} }).value("message", std::string());
     }
-    ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##tmq", "Search looks...", q, sizeof q);
+    ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##tmq", tr("Search looks..."), q, sizeof q);
     if (lastq != q || lastSel != sel || looks.is_null() || now % 3000 < 20) {
         json r = transmog_call("transmog.list", { {"slot", sel}, {"q", q}, {"max", 300} });
         if (r.value("ok", false)) { looks = r["data"].value("looks", json::array()); lastq = q; lastSel = sel; }
         else looks = json::array();
     }
     ImGui::BeginChild("##tmlist", ImVec2(0, S(300)), ImGuiChildFlags_Borders);
-    if (looks.empty()) ImGui::TextDisabled(st.value("catalog_ready", false) ? "No looks match." : "Reading the item table...");
+    if (looks.empty()) ImGui::TextDisabled("%s", st.value("catalog_ready", false) ? tr("No looks match.") : tr("Reading the item table..."));
     for (auto& L : looks) {
         char l[200]; sprintf_s(l, "%s##tm%d", L.value("name", std::string()).c_str(), L.value("type", 0));
         if (ImGui::Selectable(l, false) && w) msg = transmog_call("transmog.preview", { {"slot", sel}, {"item", L.value("key", std::string())}, {"save", true} }).value("message", std::string());
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", L.value("key", std::string()).c_str());
     }
     ImGui::EndChild();
-    if (ghost("Clear all looks")) msg = transmog_call("transmog.clear", { {"all", true} }).value("message", std::string());
+    if (ghost(tr("Clear all looks"))) msg = transmog_call("transmog.clear", { {"all", true} }).value("message", std::string());
 }
 
 } // namespace wb

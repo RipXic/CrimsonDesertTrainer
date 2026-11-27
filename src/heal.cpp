@@ -209,7 +209,7 @@ void heal_init() {
           if (g_res.is_object()) for (auto& f : g_res["features"]) if (!f.value("healed", false) && !fixed_by_hand(f)) off.push_back(f["label"].get<std::string>()); }
         if (off.empty()) return;
         std::string t = "Game " + game_version() + " - not available yet: "; for (size_t i = 0; i < off.size(); ++i) t += (i ? ", " : "") + off[i];
-        log("[heal] %s", t.c_str()); toast(t + std::string(". Everything else is on. ") + (WB_PUBLIC ? "(Info page)" : "(Bridge > Update status)"));
+        log("[heal] %s", t.c_str()); toast(t + std::string(". Everything else is on. ") + (WB_PUBLIC ? "(Settings page)" : "(Bridge > Update status)"));
     }).detach();
 }
 static uintptr_t gate_rva(const char* id);
@@ -391,25 +391,25 @@ json heal_call(const std::string& fn, const json& a) {
 // ---- panel: Bridge tab -> Update status ----------------------------------------------------------------------------
 void heal_draw_status() {
     json st; { std::lock_guard<std::recursive_mutex> lk(g_hm); st = { {"state", g_state}, {"res", g_res}, {"needed", g_needed} }; }
-    ImGui::TextWrapped("Game %s - %s", game_version().c_str(), st["state"].get<std::string>().c_str());
+    ImGui::TextWrapped(tr("Game %s - %s"), game_version().c_str(), tr_msg(st["state"].get<std::string>()).c_str());
     static int s_auto = -1; if (s_auto < 0) s_auto = heal_auto_enabled() ? 1 : 0;
     bool on = s_auto == 1;
-    if (ImGui::Checkbox("Auto-heal on unknown game versions (applies at the next game start)", &on)) {
+    if (ImGui::Checkbox(tr("Auto-heal on unknown game versions (applies at the next game start)"), &on)) {
         s_auto = on ? 1 : 0;
         json j = read_cfg(); j["auto_heal"] = on; std::ofstream f(g_cfg.root + "\\config.json"); f << j.dump(2);
         log("[heal] auto_heal set to %s in config.json", on ? "true" : "false");
     }
-    if (!st["res"].is_object()) { ImGui::TextDisabled("Nothing to heal: this game version was ported by hand (or auto-heal is off)."); return; }
+    if (!st["res"].is_object()) { ImGui::TextDisabled("%s", tr("Nothing to heal: this game version was ported by hand (or auto-heal is off).")); return; }
     for (auto& f : st["res"]["features"]) {
         const bool h = f.value("healed", false) || fixed_by_hand(f);
-        ImGui::TextColored(ui::rgbv(h ? ui::kGreen : ui::kAmber), "%s", feature_state(f));
-        ImGui::SameLine(ui::S(190)); ImGui::TextUnformatted(f["label"].get<std::string>().c_str());
+        ImGui::TextColored(ui::rgbv(h ? ui::kGreen : ui::kAmber), "%s", tr(feature_state(f)));
+        ImGui::SameLine(ui::S(190)); ImGui::TextUnformatted(tr(f["label"].get<std::string>()).c_str());
         if (!h && !f["reasons"].empty() && ImGui::IsItemHovered()) {
             std::string t; for (auto& r : f["reasons"]) t += r.get<std::string>() + "\n";
             ImGui::SetTooltip("%s", t.c_str());
         }
     }
-    ImGui::TextDisabled("Hover an Off line for the reason. Full report: bin\\heal_report_%s.json (ENGINE.CALL heal.report)", game_version().c_str());
+    ImGui::TextDisabled(tr("Hover an Off line for the reason. Full report: bin\\heal_report_%s.json (ENGINE.CALL heal.report)"), game_version().c_str());
 }
 
 } // namespace wb

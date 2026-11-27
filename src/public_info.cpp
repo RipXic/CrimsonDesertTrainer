@@ -62,29 +62,30 @@ static void make_report() {
     log("[report] %s", nm);
 }
 
+std::string panel_key_name();       // panel.cpp
 void draw_public_info() {
-    ImGui::TextUnformatted("Crimson Desert Trainer (beta)");
-    ImGui::TextDisabled("Trainer %s  -  game %s", kVersion, game_version().c_str());
+    ImGui::TextUnformatted(tr("Crimson Desert Trainer (beta)"));
+    ImGui::TextDisabled(tr("Trainer %s  -  game %s"), kVersion, game_version().c_str());
     ImGui::Dummy(ImVec2(0, 6));
-    ImGui::TextWrapped("INSERT opens and closes this window. Your saves are backed up automatically (Guard page).");
+    ImGui::TextWrapped("%s", tr_msg(panel_key_name() + " opens and closes this window. Your saves are backed up automatically (Guard page).").c_str());
     ImGui::Dummy(ImVec2(0, 6));
-    ImGui::TextUnformatted("Support");
-    ImGui::TextWrapped("Something not working? Create a trainer report and send it with your message. "
-                       "Your user name and folders are removed from it.");
-    if (ImGui::Button("Create trainer report")) make_report();
-    if (!g_reportMsg.empty()) ImGui::TextDisabled("%s", g_reportMsg.c_str());
+    ImGui::TextUnformatted(tr("Support"));
+    ImGui::TextWrapped("%s", tr("Something not working? Create a trainer report and send it with your message. "
+                       "Your user name and folders are removed from it."));
+    if (ImGui::Button(tr("Create trainer report"))) make_report();
+    if (!g_reportMsg.empty()) ImGui::TextDisabled("%s", tr_msg(g_reportMsg).c_str());
     ImGui::Dummy(ImVec2(0, 10));
     json st = heal_call("heal.status", json::object());
     const json d = st.value("data", json::object());
-    if (!d.value("needed", false)) { ImGui::TextColored(ui::rgbv(ui::kGreen), "%s", "Every feature is available on this game version."); return; }
-    ImGui::TextWrapped("The game was updated. The trainer checked this version at start; features marked 'Not on this version yet' "
-                       "come back in a trainer update, everything else works.");
+    if (!d.value("needed", false)) { ImGui::TextColored(ui::rgbv(ui::kGreen), "%s", tr("Every feature is available on this game version.")); return; }
+    ImGui::TextWrapped("%s", tr("The game was updated. The trainer checked this version at start; features marked 'Not on this version yet' "
+                       "come back in a trainer update, everything else works."));
     ImGui::Dummy(ImVec2(0, 6));
     for (auto& f : d.value("features", json::array())) {
         const std::string state = f.value("state", std::string());
         const bool on = state != "Not on this version yet";
-        ImGui::TextColored(ui::rgbv(on ? ui::kGreen : ui::kAmber), "%s", on ? "Available" : "Not on this version yet");
-        ImGui::SameLine(ui::S(200)); ImGui::TextUnformatted(f.value("feature", std::string()).c_str());
+        ImGui::TextColored(ui::rgbv(on ? ui::kGreen : ui::kAmber), "%s", on ? tr("Available") : tr("Not on this version yet"));
+        ImGui::SameLine(ui::S(200)); ImGui::TextUnformatted(tr(f.value("feature", std::string())).c_str());
     }
 }
 

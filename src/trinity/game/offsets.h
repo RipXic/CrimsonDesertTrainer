@@ -76,6 +76,7 @@ namespace trinity::game
     // ignored), so raising a stat requires writing the fields directly.
     inline constexpr uintptr_t kOff_StatEntry_Type    = 0x00; // int32
     inline constexpr uintptr_t kOff_StatEntry_Current = 0x08; // int64 absolute current
+    inline constexpr uintptr_t kOff_StatEntry_Rate    = 0x10; // int64 change per second between commits (gliding: -10000)
     inline constexpr uintptr_t kOff_StatEntry_Base    = 0x18; // int64 base
     inline constexpr uintptr_t kOff_StatEntry_Norm    = 0x20; // int64 current - base
     inline constexpr uintptr_t kOff_StatEntry_Floor   = 0x28; // int64 lower clamp
@@ -116,6 +117,12 @@ namespace trinity::game
         // entries remain full and are internal/secondary gauges on this build.
         StatType_StaminaPool117 = 22,
         StatType_SpiritPool117  = 23,
+        // Game 1.0.0.3840 (2.06): the same pools moved up three ids. Live capture
+        // 2026-11-27: type 25 at slot 12 (base 320000) fell to 100000 while
+        // sprinting/climbing and refilled at rest; 17/19/20 never moved.
+        // Type 26 at slot 13 (base 110000) is the matching spirit pool.
+        StatType_StaminaPool3840 = 25,
+        StatType_SpiritPool3840  = 26,
         StatType_HeatBurn       = 48, // Heat/Fire/Burn accumulation gauge (Base 400000). NEVER pin as stamina or player catches fire!
         StatType_ColdFrost      = 49, // Cold/Frost accumulation gauge (Base 400000).
     };

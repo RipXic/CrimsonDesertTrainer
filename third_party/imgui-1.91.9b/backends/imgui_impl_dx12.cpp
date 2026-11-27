@@ -696,9 +696,9 @@ void    ImGui_ImplDX12_InvalidateDeviceObjects()
     if (!bd || !bd->pd3dDevice)
         return;
 
-    if (bd->commandQueueOwned)
-        SafeRelease(bd->pCommandQueue);
-    bd->commandQueueOwned = false;
+    // Crimson Desert Trainer patch: the queue the legacy Init created is kept until Shutdown. Releasing it here left
+    // pCommandQueue null, so a later CreateDeviceObjects (font rebuild after a language change) crashed uploading the
+    // font texture.
     SafeRelease(bd->pRootSignature);
     SafeRelease(bd->pPipelineState);
 
@@ -816,6 +816,9 @@ void ImGui_ImplDX12_Shutdown()
 
     // Clean up windows and device objects
     ImGui_ImplDX12_InvalidateDeviceObjects();
+    if (bd->commandQueueOwned)
+        SafeRelease(bd->pCommandQueue);
+    bd->commandQueueOwned = false;
     delete[] bd->pFrameResources;
 
     io.BackendRendererName = nullptr;

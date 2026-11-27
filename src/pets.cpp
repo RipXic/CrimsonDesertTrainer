@@ -988,7 +988,7 @@ static bool g_ax_blocked = false, g_ax_ack = false, g_ax_force = false; static U
 static void draw_any(const json& st) {
     using namespace ui;
     ImGui::PushStyleColor(ImGuiCol_Header, rgbv(0x5A1A20)); ImGui::PushStyleColor(ImGuiCol_HeaderHovered, rgbv(0x7A2028));
-    const bool open = ImGui::CollapsingHeader("EXPERIMENTAL - any creature (Direct)##pany");
+    const bool open = ImGui::CollapsingHeader(trl("EXPERIMENTAL - any creature (Direct)##pany").c_str());
     ImGui::PopStyleColor(2);
     if (!open) return;
     const ULONGLONG now = GetTickCount64();
@@ -1003,30 +1003,33 @@ static void draw_any(const json& st) {
         }, false);
     }
     json L; { std::lock_guard<std::mutex> lk(g_ui_m); L = g_ax_list; }
-    ImGui::TextColored(rgbv(kAmber), "Creatures the game never offers as pets, hired through the same Direct path. A save backup is made before every add / release.");
-    ImGui::TextDisabled("Never offered: rows with no mercenary category (the hire code would corrupt memory), humans / NPCs, story & unique rows.");
-    ImGui::SetNextItemWidth(S(170)); ImGui::Combo("##axg", &g_ax_group, kGrp, 5); ImGui::SameLine();
-    ImGui::SetNextItemWidth(S(240)); ImGui::InputTextWithHint("##axq", "Search (name, id, key, category)...", g_ax_q, sizeof g_ax_q); ImGui::SameLine();
-    ImGui::Checkbox("Show blocked / not hireable", &g_ax_blocked);
+    ImGui::TextColored(rgbv(kAmber), "%s", tr("Creatures the game never offers as pets, hired through the same Direct path. A save backup is made before every add / release."));
+    ImGui::TextDisabled("%s", tr("Never offered: rows with no mercenary category (the hire code would corrupt memory), humans / NPCs, story & unique rows."));
+    const char* grp_tr[5]; for (int i = 0; i < 5; ++i) grp_tr[i] = tr(kGrp[i]);
+    ImGui::SetNextItemWidth(S(170)); ImGui::Combo("##axg", &g_ax_group, grp_tr, 5); ImGui::SameLine();
+    ImGui::SetNextItemWidth(S(240)); ImGui::InputTextWithHint("##axq", tr("Search (name, id, key, category)..."), g_ax_q, sizeof g_ax_q); ImGui::SameLine();
+    ImGui::Checkbox(tr("Show blocked / not hireable"), &g_ax_blocked);
     const float avail = ImGui::GetContentRegionAvail().x, side = (std::max)(S(360), avail * 0.45f), left = avail - side - S(8), h = S(300);
     const json rows = L.is_object() ? L.value("rows", json::array()) : json::array();
     ImGui::BeginChild("##axlist", ImVec2(left, h), ImGuiChildFlags_Borders);
-    if (L.is_null()) ImGui::TextDisabled("Reading the creature table...");
-    else if (L.contains("error")) ImGui::TextColored(rgbv(kAmber), "%s", L.value("error", std::string()).c_str());
+    if (L.is_null()) ImGui::TextDisabled("%s", tr("Reading the creature table..."));
+    else if (L.contains("error")) ImGui::TextColored(rgbv(kAmber), "%s", tr_msg(L.value("error", std::string())).c_str());
     for (auto& p : rows) {
         const int r = p.value("row", -1); const std::string t = p.value("tier", std::string("ok"));
-        char l[300]; sprintf_s(l, "%s   (%s)  [%s]%s%s%s##ax%d", p.value("name", std::string()).c_str(), p.value("id", std::string()).c_str(),
-                              p.value("merc_category", std::string()).c_str(), p.value("owned", 0) ? "  [owned]" : "",
-                              t == "needs_ack" ? "  [risky]" : t == "blocked" ? "  [blocked]" : "", p.value("warning", std::string()).empty() ? "" : "  [!]", r);
+        const std::string tg1 = p.value("owned", 0) ? std::string("  ") + tr("[owned]") : std::string();
+        const std::string tg2 = t == "needs_ack" ? std::string("  ") + tr("[risky]") : t == "blocked" ? std::string("  ") + tr("[blocked]") : std::string();
+        char l[400]; snprintf(l, sizeof l, "%s   (%s)  [%s]%s%s%s##ax%d", p.value("name", std::string()).c_str(), p.value("id", std::string()).c_str(),
+                              p.value("merc_category", std::string()).c_str(), tg1.c_str(),
+                              tg2.c_str(), p.value("warning", std::string()).empty() ? "" : "  [!]", r);
         ImGui::BeginDisabled(t == "blocked");
         if (ImGui::Selectable(l, g_ax_sel == r)) { if (g_ax_sel != r) { g_ax_ack = false; g_ax_force = false; } g_ax_sel = r; }
         ImGui::EndDisabled();
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
             const std::string tip = t == "blocked" ? p.value("why", std::string()) : p.value("warning", std::string());
-            if (!tip.empty()) ImGui::SetTooltip("%s", tip.c_str());
+            if (!tip.empty()) ImGui::SetTooltip("%s", tr_msg(tip).c_str());
         }
     }
-    if (L.is_object() && L.value("matched", 0) > (int)rows.size()) ImGui::TextDisabled("... %d more - refine the search", L.value("matched", 0) - (int)rows.size());
+    if (L.is_object() && L.value("matched", 0) > (int)rows.size()) ImGui::TextDisabled(tr("... %d more - refine the search"), L.value("matched", 0) - (int)rows.size());
     ImGui::EndChild();
     ImGui::SameLine();
     card_begin("##axcard", ImVec2(side, h));
@@ -1035,15 +1038,15 @@ static void draw_any(const json& st) {
     const bool inprog = busy || (st.is_object() && st.contains("direct") && (st["direct"].value("queued", false) || st["direct"].value("watching", false)));
     if (sel) {
         const std::string t = sel->value("tier", std::string());
-        label("Selected"); ImGui::TextWrapped("%s", sel->value("name", std::string()).c_str());
-        ImGui::TextDisabled("%s - key %u - row %d - category %s - spawn type %d", sel->value("id", std::string()).c_str(), sel->value("key", 0u),
+        label(tr("Selected")); ImGui::TextWrapped("%s", sel->value("name", std::string()).c_str());
+        ImGui::TextDisabled(tr("%s - key %u - row %d - category %s - spawn type %d"), sel->value("id", std::string()).c_str(), sel->value("key", 0u),
                             sel->value("row", 0), sel->value("merc_category", std::string()).c_str(), sel->value("spawn_type", 0));
-        if (!sel->value("appears_in", std::string()).empty()) { label("Where it will appear"); ImGui::TextWrapped("%s", sel->value("appears_in", std::string()).c_str()); }
-        if (!sel->value("warning", std::string()).empty()) ImGui::TextColored(rgbv(kAmber), "%s", sel->value("warning", std::string()).c_str());
+        if (!sel->value("appears_in", std::string()).empty()) { label(tr("Where it will appear")); ImGui::TextWrapped("%s", sel->value("appears_in", std::string()).c_str()); }
+        if (!sel->value("warning", std::string()).empty()) ImGui::TextColored(rgbv(kAmber), "%s", tr_msg(sel->value("warning", std::string())).c_str());
         const bool owned = sel->value("owned", 0) > 0;
-        if (t == "needs_ack") ImGui::Checkbox("I understand this may break my save", &g_ax_ack);
+        if (t == "needs_ack") ImGui::Checkbox(tr("I understand this may break my save"), &g_ax_ack);
         ImGui::BeginDisabled(t == "blocked" || owned || (t == "needs_ack" && !g_ax_ack) || g_ui_act.load() || tx_active() || inprog);
-        if (primary("ADD (Direct)")) {
+        if (primary(tr("ADD (Direct)"))) {
             const int r = g_ax_sel; const bool ack = g_ax_ack;
             ui_job([r, ack]() { json res = engine_call("pets.grant_any", { {"row", r}, {"ack", ack} });
                 toast(res.value("ok", false) ? res.value("message", std::string("Queued")) : "Add: " + res.value("message", std::string("failed"))); g_ax_t = 0; g_ui_t = 0; }, true);
@@ -1052,7 +1055,7 @@ static void draw_any(const json& st) {
         ImGui::EndDisabled();
         if (owned && sel->value("merc_row", -1) == 2) {     // Vehicle_Dragon: summoned only by Call Dragon (knowledge 5133)
             ImGui::BeginDisabled(g_ui_act.load());
-            if (primary("Lend Call Dragon (skill 5133)")) {
+            if (primary(tr("Lend Call Dragon (skill 5133)"))) {
                 ui_job([]() { json res = engine_call("knowledge.lend", { {"index", (int)kCallDragonIdx}, {"level", 1} });
                     const bool on = res.value("ok", false) && res["data"].value("lend_on", false);
                     toast(!res.value("ok", false) ? "Call Dragon: " + res.value("message", std::string("failed"))
@@ -1060,16 +1063,16 @@ static void draw_any(const json& st) {
                                : std::string("Call Dragon lent, but skill lending is OFF - turn it on in the Skills tab")); }, true);
             }
             ImGui::EndDisabled();
-            ImGui::SameLine(); ImGui::TextDisabled("(undo: Skills tab / knowledge.lend level 0)");
+            ImGui::SameLine(); ImGui::TextDisabled("%s", tr("(undo: Skills tab / knowledge.lend level 0)"));
         }
         if (owned) {
-            ImGui::TextColored(rgbv(kAmber), "Already in your clan.");
+            ImGui::TextColored(rgbv(kAmber), "%s", tr("Already in your clan."));
             const bool forceOnly = sel->value("release", std::string("normal")) == "force_only";
-            if (forceOnly) { ImGui::TextColored(rgbv(kAmber), "The game marks this creature NOT releasable.");
-                ImGui::Checkbox("Force: game's system release (untested)", &g_ax_force); }
+            if (forceOnly) { ImGui::TextColored(rgbv(kAmber), "%s", tr("The game marks this creature NOT releasable."));
+                ImGui::Checkbox(tr("Force: game's system release (untested)"), &g_ax_force); }
             const bool armedRel = now - g_ax_relArm < 4000;
             ImGui::BeginDisabled(g_ui_act.load() || tx_active() || inprog || (forceOnly && !g_ax_force));
-            if (danger(armedRel ? "Click again to RELEASE (undo)" : "Release (undo) - game's own release")) {
+            if (danger(armedRel ? tr("Click again to RELEASE (undo)") : tr("Release (undo) - game's own release"))) {
                 if (!armedRel) g_ax_relArm = now;
                 else { g_ax_relArm = 0; const int r = g_ax_sel; const uint32_t k = sel->value("key", 0u); const bool f = forceOnly && g_ax_force; g_ax_force = false;
                     ui_job([r, k, f]() { json res = engine_call("pets.release", { {"row", r}, {"key", k}, {"confirm", true}, {"force", f} });
@@ -1077,16 +1080,16 @@ static void draw_any(const json& st) {
             }
             ImGui::EndDisabled();
         }
-        if (t == "blocked") ImGui::TextColored(rgbv(kAmber), "%s", sel->value("why", std::string()).c_str());
-    } else ImGui::TextDisabled("Pick a creature on the left.");
-    if (inprog) ImGui::TextColored(rgbv(kGreen), busy ? "Backing up your saves..." : "Direct request in progress...");
+        if (t == "blocked") ImGui::TextColored(rgbv(kAmber), "%s", tr_msg(sel->value("why", std::string())).c_str());
+    } else ImGui::TextDisabled("%s", tr("Pick a creature on the left."));
+    if (inprog) ImGui::TextColored(rgbv(kGreen), "%s", busy ? tr("Backing up your saves...") : tr("Direct request in progress..."));
     if (st.is_object() && st.contains("experimental")) {
         const std::string b = st["experimental"].value("last_backup", std::string());
-        if (!b.empty()) ImGui::TextDisabled("Last backup: %s", b.c_str());
+        if (!b.empty()) ImGui::TextDisabled(tr("Last backup: %s"), b.c_str());
     }
     if (L.is_object() && L.contains("offerable_by_group")) {
         const json& g = L["offerable_by_group"];
-        ImGui::TextDisabled("Offerable: %d pets, %d mounts, %d dragons, %d other  |  not listed: %d humans/NPC, %d objects",
+        ImGui::TextDisabled(tr("Offerable: %d pets, %d mounts, %d dragons, %d other  |  not listed: %d humans/NPC, %d objects"),
             g.value("Pet", 0), g.value("Mounts & special", 0), g.value("Dragons", 0), g.value("Other creatures", 0),
             L.value("not_listed_humans_npcs", 0), L.value("not_listed_objects", 0));
     }
@@ -1099,25 +1102,28 @@ void draw_pets() {
     const std::string q = g_ui_q;
     if (q != g_ui_lastq || now - g_ui_t > 2000) { if (!g_ui_busy.load()) { g_ui_lastq = q; g_ui_t = now; ui_refresh(q); } }
     json L, st; { std::lock_guard<std::mutex> lk(g_ui_m); L = g_ui_list; st = g_ui_st; }
-    label("Add a pet - the game's own hire path");
-    ImGui::TextDisabled("Pick a pet, press Add. Direct: the game hires it straight into your pet menu. Item carriers: use the item from your bag.");
+    label(tr("Add a pet - the game's own hire path"));
+    ImGui::TextDisabled("%s", tr("Pick a pet, press Add. Direct: the game hires it straight into your pet menu. Item carriers: use the item from your bag."));
     draw_any(st);
     const float avail = ImGui::GetContentRegionAvail().x;
     const float side = (std::max)(S(360), avail * 0.45f), left = avail - side - S(8);
     // ---- left: search + list
     ImGui::BeginChild("##petlist", ImVec2(left, 0), ImGuiChildFlags_Borders);
-    ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##petq", "Search pets (name, id or key)...", g_ui_q, sizeof g_ui_q);
+    ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##petq", tr("Search pets (name, id or key)..."), g_ui_q, sizeof g_ui_q);
     const json pets = L.is_object() ? L.value("pets", json::array()) : json::array();
-    if (L.is_null()) ImGui::TextDisabled("Reading the pet table...");
+    if (L.is_null()) ImGui::TextDisabled("%s", tr("Reading the pet table..."));
     for (auto& p : pets) {
         const int r = p.value("row", -1); const std::string g = p.value("guard", std::string("ok"));
         const int own = p.value("owned", 0);
-        char l[260]; sprintf_s(l, "%s   (%s)%s%s%s##pr%d", p.value("name", std::string()).c_str(), p.value("id", std::string()).c_str(),
-                              own ? "  [owned]" : "", g == "warn" ? "  [legendary]" : "", g == "blocked" ? "  [blocked]" : "", r);
+        const std::string tg1 = own ? std::string("  ") + tr("[owned]") : std::string();
+        const std::string tg2 = g == "warn" ? std::string("  ") + tr("[legendary]") : std::string();
+        const std::string tg3 = g == "blocked" ? std::string("  ") + tr("[blocked]") : std::string();
+        char l[400]; snprintf(l, sizeof l, "%s   (%s)%s%s%s##pr%d", p.value("name", std::string()).c_str(), p.value("id", std::string()).c_str(),
+                              tg1.c_str(), tg2.c_str(), tg3.c_str(), r);
         ImGui::BeginDisabled(g == "blocked");
         if (ImGui::Selectable(l, g_ui_sel == r)) g_ui_sel = r;
         ImGui::EndDisabled();
-        if (g == "blocked" && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", p.value("why", std::string()).c_str());
+        if (g == "blocked" && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tr_msg(p.value("why", std::string())).c_str());
     }
     ImGui::EndChild();
     ImGui::SameLine();
@@ -1126,25 +1132,25 @@ void draw_pets() {
     const json* sel = nullptr; for (auto& p : pets) if (p.value("row", -1) == g_ui_sel) { sel = &p; break; }
     if (L.is_object()) {
         std::string mine; for (auto& m : L.value("owned_pets", json::array())) mine += (mine.empty() ? "" : ", ") + m.get<std::string>();
-        label("Your pets"); ImGui::TextWrapped("%s", mine.empty() ? "(none read yet)" : mine.c_str());
+        label(tr("Your pets")); ImGui::TextWrapped("%s", mine.empty() ? tr("(none read yet)") : mine.c_str());
     }
-    label("Carrier item");
-    const char* cars[] = { "Direct - straight to your pet menu (no item)", "Sigil of Solidarity (Phoenix) - item", "Companion Chest (DLC01, unverified) - item" };
+    label(tr("Carrier item"));
+    const char* cars[] = { tr("Direct - straight to your pet menu (no item)"), tr("Sigil of Solidarity (Phoenix) - item"), tr("Companion Chest (DLC01, unverified) - item") };
     ImGui::SetNextItemWidth(-1); ImGui::Combo("##petcar", &g_ui_car, cars, 3);
-    if (g_ui_car == 0) ImGui::TextDisabled("Uses the game's own default-companion hire. No item, works before any story point.");
-    if (g_ui_car == 1) ImGui::TextColored(rgbv(kAmber), "The sigil cannot be used before the Phoenix story point.");
-    if (g_ui_car == 2) ImGui::TextColored(rgbv(kAmber), "The chest is a DLC reward item - it may not open without the DLC.");
+    if (g_ui_car == 0) ImGui::TextDisabled("%s", tr("Uses the game's own default-companion hire. No item, works before any story point."));
+    if (g_ui_car == 1) ImGui::TextColored(rgbv(kAmber), "%s", tr("The sigil cannot be used before the Phoenix story point."));
+    if (g_ui_car == 2) ImGui::TextColored(rgbv(kAmber), "%s", tr("The chest is a DLC reward item - it may not open without the DLC."));
     ImGui::Dummy(ImVec2(0, S(4)));
     if (sel) {
-        label("Selected");
+        label(tr("Selected"));
         ImGui::Text("%s", sel->value("name", std::string()).c_str());
-        ImGui::TextDisabled("%s  -  key %u  -  row %d%s", sel->value("id", std::string()).c_str(), sel->value("key", 0u), sel->value("row", 0), sel->value("unique", false) ? "  -  unique" : "");
-        if (sel->value("guard", std::string()) == "warn") ImGui::TextColored(rgbv(kAmber), "Warning: legendary animal - it may leave its legendary quest unfinished.");
-        if (sel->value("owned", 0) > 0) ImGui::TextColored(rgbv(kAmber), "Already in your clan.");
-    } else ImGui::TextDisabled("Pick a pet on the left.");
+        ImGui::TextDisabled(tr("%s  -  key %u  -  row %d%s"), sel->value("id", std::string()).c_str(), sel->value("key", 0u), sel->value("row", 0), sel->value("unique", false) ? (std::string("  -  ") + tr("unique")).c_str() : "");
+        if (sel->value("guard", std::string()) == "warn") ImGui::TextColored(rgbv(kAmber), "%s", tr("Warning: legendary animal - it may leave its legendary quest unfinished."));
+        if (sel->value("owned", 0) > 0) ImGui::TextColored(rgbv(kAmber), "%s", tr("Already in your clan."));
+    } else ImGui::TextDisabled("%s", tr("Pick a pet on the left."));
     const bool armed = st.is_object() && st.value("armed", false);
     ImGui::BeginDisabled(!sel || armed || g_ui_act.load() || tx_active() || (sel && sel->value("owned", 0) > 0));
-    if (primary("ADD PET")) {
+    if (primary(tr("ADD PET"))) {
         const int r = g_ui_sel; const std::string c = g_ui_car == 2 ? "chest" : g_ui_car == 1 ? "sigil" : "direct";
         ui_job([r, c]() {
             json res = engine_call("pets.grant", { {"row", r}, {"carrier", c} });
@@ -1154,14 +1160,14 @@ void draw_pets() {
     }
     ImGui::EndDisabled();
     if (armed) {
-        ImGui::TextColored(rgbv(kGreen), "%s", st.value("hint", std::string()).c_str());
-        ImGui::TextDisabled("Pet: %s  -  restores itself in %lld s or right after the hire", st.value("target", std::string()).c_str(), st.value("seconds_left", 0ll));
-        if (ghost("Reset carrier (item stays)")) ui_job([]() { engine_call("pets.cancel", json::object()); g_ui_t = 0; }, true);
-        ImGui::TextDisabled("Puts the carrier back to normal. An item already in your bag stays and then gives its usual pet.");
+        ImGui::TextColored(rgbv(kGreen), "%s", tr_msg(st.value("hint", std::string())).c_str());
+        ImGui::TextDisabled(tr("Pet: %s  -  restores itself in %lld s or right after the hire"), st.value("target", std::string()).c_str(), st.value("seconds_left", 0ll));
+        if (ghost(tr("Reset carrier (item stays)"))) ui_job([]() { engine_call("pets.cancel", json::object()); g_ui_t = 0; }, true);
+        ImGui::TextDisabled("%s", tr("Puts the carrier back to normal. An item already in your bag stays and then gives its usual pet."));
     }
     if (st.is_object() && st.contains("direct") && (st["direct"].value("queued", false) || st["direct"].value("watching", false)))
-        ImGui::TextColored(rgbv(kGreen), "Direct hire in progress...");
-    if (st.is_object()) { label("Last"); ImGui::TextWrapped("%s", st.value("last", std::string()).c_str()); }
+        ImGui::TextColored(rgbv(kGreen), "%s", tr("Direct hire in progress..."));
+    if (st.is_object()) { label(tr("Last")); ImGui::TextWrapped("%s", tr_msg(st.value("last", std::string())).c_str()); }
     card_end();
 }
 } // namespace wb

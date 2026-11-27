@@ -133,17 +133,17 @@ void draw_camp_tab() {
     static ULONGLONG last = 0;
     static Found cur[kNRes];
 
-    if (!Inventory::Ready()) { ImGui::TextDisabled("Reading your inventory... load into the world."); return; }
+    if (!Inventory::Ready()) { ImGui::TextDisabled("%s", tr("Reading your inventory... load into the world.")); return; }
     const ULONGLONG now = GetTickCount64();
     if (now - last > 500) { Inventory::Refresh(); for (int i = 0; i < kNRes; ++i) cur[i] = find_res(kRes[i].key); last = now; }
 
-    ui::pill(Inventory::EditsPersist() ? "Camp ready" : "Waiting for save", Inventory::EditsPersist() ? ui::kGreen : ui::kAmber); ImGui::SameLine(0, S(6));
-    ui::pill(tx_active() ? "Game saving" : "Edits safe", tx_active() ? ui::kAmber : ui::kGreen);
+    ui::pill(Inventory::EditsPersist() ? tr("Camp ready") : tr("Waiting for save"), Inventory::EditsPersist() ? ui::kGreen : ui::kAmber); ImGui::SameLine(0, S(6));
+    ui::pill(tx_active() ? tr("Game saving") : tr("Edits safe"), tx_active() ? ui::kAmber : ui::kGreen);
     ImGui::Dummy(ImVec2(0, S(4)));
     if (g_font_bold) ImGui::PushFont(g_font_bold);
-    ImGui::TextUnformatted("GREYMANE CAMP - RESOURCES");
+    ImGui::TextUnformatted(tr("GREYMANE CAMP - RESOURCES"));
     if (g_font_bold) ImGui::PopFont();
-    ImGui::TextDisabled("What Carl's Supply Chest holds. Set any amount, or add on top. Missions and expansions spend from these.");
+    ImGui::TextDisabled("%s", tr("What Carl's Supply Chest holds. Set any amount, or add on top. Missions and expansions spend from these."));
     ImGui::Dummy(ImVec2(0, S(4)));
 
     const bool busy = tx_active() || !Inventory::EditsPersist();
@@ -164,13 +164,13 @@ void draw_camp_tab() {
         ImGui::Dummy(ImVec2(isz, isz)); ImGui::SameLine(0, S(10));
         ImGui::BeginGroup();
         if (g_font_bold) ImGui::PushFont(g_font_bold);
-        ImGui::TextUnformatted(r.label);
+        ImGui::TextUnformatted(tr(r.label));
         if (g_font_bold) ImGui::PopFont();
         ImGui::TextColored(ui::rgbv(r.col), "%lld", (long long)f.qty);
-        if (!f.have) { ImGui::SameLine(); ImGui::TextDisabled("(none in camp yet)"); }
-        if (f.bag > 0) ImGui::TextDisabled("Carried in your bag: %lld", (long long)f.bag);
+        if (!f.have) { ImGui::SameLine(); ImGui::TextDisabled("%s", tr("(none in camp yet)")); }
+        if (f.bag > 0) ImGui::TextDisabled(tr("Carried in your bag: %lld"), (long long)f.bag);
         ImGui::EndGroup();
-        ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kDim)); ImGui::TextWrapped("%s", r.what); ImGui::PopStyleColor();
+        ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kDim)); ImGui::TextWrapped("%s", tr(r.what)); ImGui::PopStyleColor();
         ui::stepper("##q", &edit[i], 0, 999999999);
         ImGui::BeginDisabled(busy);
         auto add = [&](const char* l, long long d) {
@@ -178,7 +178,7 @@ void draw_camp_tab() {
             ImGui::SameLine(0, S(4));
         };
         add("+100", 100); add("+1k", 1000); add("+10k", 10000);
-        if (ui::primary("SET", -1)) {
+        if (ui::primary(tr("SET"), -1)) {
             std::string e; guard_note_feature("camp:set");
             if (set_res(r.key, edit[i], e)) { toast(std::string(r.label) + " set to " + std::to_string(edit[i])); last = 0; } else toast(e);
         }
@@ -190,17 +190,17 @@ void draw_camp_tab() {
 
     ImGui::Dummy(ImVec2(0, S(8)));
     ui::card_begin("##fill", ImVec2(0, S(84)));
-    ui::label("Fill every resource");
+    ui::label(tr("Fill every resource"));
     ImGui::SetNextItemWidth(S(180)); ui::stepper("##fillq", &fill_to, 0, 999999999, S(180)); ImGui::SameLine();
     ImGui::BeginDisabled(busy);
-    if (ui::primary("FILL ALL", S(140))) {
+    if (ui::primary(tr("FILL ALL"), S(140))) {
         std::string e; int n = 0; guard_note_feature("camp:fill");
         for (auto& r : kRes) if (set_res(r.key, fill_to, e)) ++n;
         toast("Camp resources set to " + std::to_string(fill_to) + (n < kNRes ? " (" + std::to_string(n) + " of " + std::to_string(kNRes) + ")" : ""));
         last = 0; for (int i = 0; i < kNRes; ++i) inited[i] = false;
     }
     ImGui::SameLine();
-    if (ui::ghost("Max (Fourth Expansion: 1.5k arms, 2.5k stone/timber, 4k food)")) {
+    if (ui::ghost(tr("Max (Fourth Expansion: 1.5k arms, 2.5k stone/timber, 4k food)"))) {
         std::string e; guard_note_feature("camp:fill");
         set_res("Money_Camp_Weapon", std::max<int64_t>(cur[4].qty, 1500), e); set_res("Money_Camp_Stone", std::max<int64_t>(cur[3].qty, 2500), e);
         set_res("Money_Camp_Wood", std::max<int64_t>(cur[2].qty, 2500), e);  set_res("Money_Camp_Food", std::max<int64_t>(cur[1].qty, 4000), e);
@@ -211,37 +211,37 @@ void draw_camp_tab() {
 
     ImGui::Dummy(ImVec2(0, S(6)));
     ui::card_begin("##time", ImVec2(0, S(104)));
-    ui::label("Finish timers - dispatch missions and expansions run on in-game time");
+    ui::label(tr("Finish timers - dispatch missions and expansions run on in-game time"));
     int d = 0, h = 0, m = 0;
-    if (World::GetCurrentTimeOfDay(&d, &h, &m)) ImGui::Text("Now: day %d, %02d:%02d", d, h, m); else ImGui::TextDisabled("Clock not found yet.");
+    if (World::GetCurrentTimeOfDay(&d, &h, &m)) ImGui::Text(tr("Now: day %d, %02d:%02d"), d, h, m); else ImGui::TextDisabled("%s", tr("Clock not found yet."));
     for (int hrs : { 1, 6, 12, 18, 24 }) {
         char l[32]; sprintf_s(l, "+%d h", hrs);
         if (ui::ghost(l)) { if (World::AdvanceTimeOfDayHours(hrs)) toast("Clock moved " + std::to_string(hrs) + " h"); else toast("Could not move the clock"); }
         ImGui::SameLine(0, S(6));
     }
     ImGui::NewLine();
-    ImGui::TextDisabled("Expansions finish 18 h after you pay for them. Timed world events move with the clock too.");
+    ImGui::TextDisabled("%s", tr("Expansions finish 18 h after you pay for them. Timed world events move with the clock too."));
     ui::card_end();
 
     ImGui::Dummy(ImVec2(0, S(6)));
     ui::card_begin("##dispatch", ImVec2(0, S(150)));
-    ui::label("Dispatch missions");
+    ui::label(tr("Dispatch missions"));
     {
         static long long skip = -1; if (skip < 0) skip = dispatch_skip_hours();
-        ImGui::TextDisabled("Skip hours"); ImGui::SameLine();
+        ImGui::TextDisabled("%s", tr("Skip hours")); ImGui::SameLine();
         if (ui::stepper("##skiph", &skip, 1, 72, S(150))) dispatch_set_skip_hours((int)skip);
         ImGui::SameLine(0, S(10));
-        if (ui::primary("FINISH MISSIONS NOW", S(220))) { json r = dispatch_finish((int)skip); if (!r.value("ok", false)) toast(r.value("message", std::string("Could not move the clock"))); }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Moves the in-game clock FORWARD by the skip hours (never backward) so running dispatch missions finish.\nThe time left on each mission can't be read yet, so it skips a fixed amount (default 24 h - every mission\ntakes 1 in-game day on this game version). The WHOLE world clock moves: NPC schedules, timed events,\ncamp expansions, weather and day/night. Claim the rewards at the camp afterwards.");
+        if (ui::primary(tr("FINISH MISSIONS NOW"), S(220))) { json r = dispatch_finish((int)skip); if (!r.value("ok", false)) toast(r.value("message", std::string("Could not move the clock"))); }
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Moves the in-game clock FORWARD by the skip hours (never backward) so running dispatch missions finish.\nThe time left on each mission can't be read yet, so it skips a fixed amount (default 24 h - every mission\ntakes 1 in-game day on this game version). The WHOLE world clock moves: NPC schedules, timed events,\ncamp expansions, weather and day/night. Claim the rewards at the camp afterwards."));
         bool sh = feature_on("short_missions");
-        if (ImGui::Checkbox("Short missions (new missions take 1 in-game day)", &sh)) { json r = feature_set("short_missions", sh); if (!r.value("ok", false)) toast(r.value("message", std::string("failed"))); }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Only missions you start while this is on. Off puts the original durations back.\nOn game 1.0.0.3479 every mission already takes 1 day, so it changes nothing there.");
-        ImGui::TextDisabled("Missions run on in-game time. Skipping time backward resets them - this never does that.");
+        if (ImGui::Checkbox(tr("Short missions (new missions take 1 in-game day)"), &sh)) { json r = feature_set("short_missions", sh); if (!r.value("ok", false)) toast(r.value("message", std::string("failed"))); }
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Only missions you start while this is on. Off puts the original durations back.\nOn game 1.0.0.3479 every mission already takes 1 day, so it changes nothing there."));
+        ImGui::TextDisabled("%s", tr("Missions run on in-game time. Skipping time backward resets them - this never does that."));
     }
     ui::card_end();
 
     ImGui::Dummy(ImVec2(0, S(6)));
-    ImGui::TextDisabled("Tip: Inventory > \"Items don't decrease\" also keeps camp resources from dropping when missions spend them.");
+    ImGui::TextDisabled("%s", tr("Tip: Inventory > \"Items don't decrease\" also keeps camp resources from dropping when missions spend them."));
 }
 
 }  // namespace wb

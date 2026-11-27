@@ -1,4 +1,4 @@
-Crimson Desert Trainer 1.0.0 beta - install
+Crimson Desert Trainer 1.0.1 beta - install
 ==========================================
 
 Single player only. Personal use. Made for the Steam version of Crimson Desert.
@@ -12,6 +12,7 @@ Install
 4. Start the game from Steam as usual. The game loads the trainer by itself - there is nothing
    else to run. When you are in the world the game shows "Trainer ready - press INSERT to open it".
 5. In game press INSERT to open or close the trainer (controller: LB + D-pad Down).
+   Settings > Panel key changes the key; Settings > Language changes the language.
 
 Back up your saves first: options that change your character (items, skills, mounts, forge)
 end up in your save because the game saves them itself. The trainer also copies your saves to

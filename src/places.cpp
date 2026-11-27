@@ -306,19 +306,19 @@ static float S(float v) { return v * g_ui_scale; }
 void draw_places_section() {
     static char q[96] = ""; static bool nearFirst = true; static std::atomic<bool> going{false};
     ImGui::Dummy(ImVec2(0, S(6)));
-    ui::label("Places - camps, castles, settlements (game data, live)");
+    ui::label(tr("Places - camps, castles, settlements (game data, live)"));
     std::string berr; size_t total = 0;
     { std::lock_guard<std::mutex> lk(g_pm); total = g_places.size(); berr = g_build_err; }
     if (!total) {
         if (!g_building.load() && berr.empty()) { std::thread([] { std::string e; ensure(e); }).detach(); }   // no retry loop after a failure
-        ImGui::TextDisabled("%s", berr.empty() ? "Reading the place list..." : berr.c_str());
-        if (!berr.empty() && ui::ghost("Try again")) { std::lock_guard<std::mutex> lk(g_pm); g_build_err.clear(); }
+        ImGui::TextDisabled("%s", berr.empty() ? tr("Reading the place list...") : tr_msg(berr).c_str());
+        if (!berr.empty() && ui::ghost(tr("Try again"))) { std::lock_guard<std::mutex> lk(g_pm); g_build_err.clear(); }
         return;
     }
     float o[3]; const bool frame = origin(o);
-    ImGui::SetNextItemWidth(S(320)); ImGui::InputTextWithHint("##placeq", "Search places (e.g. camp, castle, hernand)", q, sizeof q);
-    ImGui::SameLine(); ImGui::Checkbox("Nearest first", &nearFirst);
-    if (!frame) ImGui::TextColored(ui::rgbv(ui::kAmber), "World origin not found yet - clicking is off (the list is still shown).");
+    ImGui::SetNextItemWidth(S(320)); ImGui::InputTextWithHint("##placeq", tr("Search places (e.g. camp, castle, hernand)"), q, sizeof q);
+    ImGui::SameLine(); ImGui::Checkbox(tr("Nearest first"), &nearFirst);
+    if (!frame) ImGui::TextColored(ui::rgbv(ui::kAmber), "%s", tr("World origin not found yet - clicking is off (the list is still shown)."));
     float pw[3]; const bool havePos = player_world(pw);
     const auto ws = words(q);
     struct Row { const Place* p; float d; };
@@ -329,19 +329,19 @@ void draw_places_section() {
         if (m) rows.push_back({ &p, havePos ? sqrtf((p.x - pw[0]) * (p.x - pw[0]) + (p.z - pw[2]) * (p.z - pw[2])) : -1.f });
     }
     if (nearFirst && havePos) std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.d < b.d; });
-    ImGui::TextDisabled("%zu of %zu places. Click one to teleport there.", rows.size(), total);
+    ImGui::TextDisabled(tr("%zu of %zu places. Click one to teleport there."), rows.size(), total);
     ImGui::BeginChild("##places", ImVec2(0, S(300)), ImGuiChildFlags_Borders);
     ImGui::BeginDisabled(!frame || going.load());
     int shown = 0;
     for (auto& r : rows) {
-        if (++shown > 400) { ImGui::TextDisabled("... type to narrow the list"); break; }
+        if (++shown > 400) { ImGui::TextDisabled("%s", tr("... type to narrow the list")); break; }
         char l[256];
         if (r.d >= 0) sprintf_s(l, "%s##%d", r.p->name.c_str(), r.p->id); else sprintf_s(l, "%s##%d", r.p->name.c_str(), r.p->id);
         if (ImGui::Selectable(l, false, 0, ImVec2(S(360), 0))) {
             const int id = r.p->id; going = true;
             std::thread([id] { json res = engine_call("places.go", { {"id", id} }); if (!res.value("ok", false)) toast("Teleport: " + res.value("message", std::string("failed"))); going = false; }).detach();
         }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s\nworld %.0f, %.0f, %.0f", r.p->key.c_str(), r.p->x, r.p->y, r.p->z);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip(tr("%s\nworld %.0f, %.0f, %.0f"), r.p->key.c_str(), r.p->x, r.p->y, r.p->z);
         ImGui::SameLine(S(380)); ImGui::TextDisabled("%s", r.p->region.c_str());
         if (r.d >= 0) { ImGui::SameLine(S(520)); if (r.d >= 1000) ImGui::TextDisabled("%.1f km", r.d / 1000.f); else ImGui::TextDisabled("%.0f m", r.d); }
     }

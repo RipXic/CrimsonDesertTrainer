@@ -137,11 +137,11 @@ json abyss_call(const std::string& fn, const json& a) {
 // Panel section (Skills tab): one row per character with the live value, quick +/- buttons and a set field.
 void draw_abyss_section() {
     using namespace ui;
-    label("Abyss Links (skill points)", kGold);
+    label(tr("Abyss Links (skill points)"), kGold);
     std::vector<Copy> cp; Entry e[3]; bool okk;
     { std::lock_guard<std::mutex> lk(g_m); okk = find_copies(cp, e); }
-    if (!okk) { ImGui::TextDisabled("%s", g_why.c_str()); return; }
-    ImGui::TextDisabled("Per character, as on the Skills page. A save backup is made before each change.");
+    if (!okk) { ImGui::TextDisabled("%s", tr(g_why).c_str()); return; }
+    ImGui::TextDisabled("%s", tr("Per character, as on the Skills page. A save backup is made before each change."));
     for (int i = 0; i < 3; ++i) {
         ImGui::PushID(i);
         ImGui::AlignTextToFramePadding();
@@ -156,9 +156,9 @@ void draw_abyss_section() {
         if (g_edit[i] == 0) g_edit[i] = e[i].avail;
         ImGui::SetNextItemWidth(ui::S(90.f)); ImGui::InputScalar("##set", ImGuiDataType_S64, &g_edit[i]);
         ImGui::SameLine(0, ui::S(4.f));
-        if (primary("Set", ui::S(60.f))) { json r = abyss_call("abyss.set", { {"char", i}, {"amount", g_edit[i]} }); g_msg = r.value("message", ""); g_msg_t = GetTickCount64(); }
+        if (primary(tr("Set"), ui::S(60.f))) { json r = abyss_call("abyss.set", { {"char", i}, {"amount", g_edit[i]} }); g_msg = r.value("message", ""); g_msg_t = GetTickCount64(); }
         ImGui::PopID();
     }
-    if (!g_msg.empty() && GetTickCount64() - g_msg_t < 6000) ImGui::TextColored(ImVec4(0.37f, 0.83f, 0.55f, 1), "%s", g_msg.c_str());
+    if (!g_msg.empty() && GetTickCount64() - g_msg_t < 6000) ImGui::TextColored(ImVec4(0.37f, 0.83f, 0.55f, 1), "%s", tr_msg(g_msg).c_str());
 }
 } // namespace wb

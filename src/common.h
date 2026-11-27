@@ -40,6 +40,7 @@ struct Config {
     int  backup_minutes = 20;      // periodic save backups (0 = only on attach)
     int  tx_cooldown_ms = 400;     // quiet time after any game commit before bridge writes resume
     std::string token;             // per-session access key, written to token.txt
+    std::string language = "en";   // panel language: lang\<code>.json next to the DLL (lang.cpp)
 };
 extern Config g_cfg;
 void load_config();
@@ -222,6 +223,20 @@ json panel_set(const std::string& id, const json& value);
 json panel_show(bool visible, const std::string& tab); json panel_public_look(bool on);
 void panel_main_tick();
 void toast(const std::string& text);
+std::string panel_key_name();   // the key that opens the panel, as the keyboard names it (panel.cpp)
+
+// ---- languages (lang.cpp, render thread): English text in, translated text out (English when there is none).
+// The English text is the key; files are lang\<code>.json next to the DLL. Logs, ids and commands stay English.
+struct LangInfo { std::string code, name; };
+const char* tr(const char* s);                 // exact text
+std::string tr(const std::string& s);
+std::string tr_msg(const std::string& s);      // messages: exact, {1}-patterns, or "label - message" parts
+std::string trl(const char* label);            // "Label##id" -> translated label, id kept
+std::string upper_utf8(const std::string& s);  // case change that keeps non-English letters intact
+std::string lower_utf8(const std::string& s);
+void lang_init(); const std::vector<LangInfo>& lang_list(); const std::string& lang_code();
+void lang_request(const std::string& code); bool lang_apply_pending();
+std::string lang_font_file(); std::string lang_glyph_text(); uint32_t lang_serial();   // serial: bumps on every change
 
 // ---- Wolcen panel compatibility (CryEngine-only actions report "not available here")
 json console_exec(const std::string& cmd);

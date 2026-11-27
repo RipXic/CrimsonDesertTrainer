@@ -168,41 +168,41 @@ done:
 }
 
 static void draw_inventory() {
-    if (!Inventory::Ready()) { ImGui::TextDisabled("Reading your inventory... (load into the world; open the game's inventory once if this stays)"); return; }
+    if (!Inventory::Ready()) { ImGui::TextDisabled("%s", tr("Reading your inventory... (load into the world; open the game's inventory once if this stays)")); return; }
     Inventory::Refresh();
     remove_pump();
     int ns = Inventory::StorageCount();
-    if (ns <= 0) { ImGui::TextDisabled("No storages found yet."); return; }
+    if (ns <= 0) { ImGui::TextDisabled("%s", tr("No storages found yet.")); return; }
     g_store = std::min(g_store, ns - 1);
 
     const float avail = ImGui::GetContentRegionAvail().x;
     const bool wide = avail >= S(820);
     const float left = wide ? S(200) : 0.f, side = wide ? S(300) : S(240), sz = S(78);
     if (!wide) {   // narrow panel: storages in a dropdown
-        char cur[96]; sprintf_s(cur, "%s (%d)", Inventory::StorageName(g_store), Inventory::StorageItemCount(g_store));
+        char cur[160]; snprintf(cur, sizeof cur, "%s (%d)", tr(Inventory::StorageName(g_store)), Inventory::StorageItemCount(g_store));
         ImGui::SetNextItemWidth(S(220));
         if (ImGui::BeginCombo("##store", cur)) {
             for (int s = 0; s < ns; ++s) { int c = Inventory::StorageItemCount(s); if (c == 0 && s != g_store) continue;
-                char l[96]; sprintf_s(l, "%s (%d)", Inventory::StorageName(s), c);
+                char l[160]; snprintf(l, sizeof l, "%s (%d)", tr(Inventory::StorageName(s)), c);
                 if (ImGui::Selectable(l, s == g_store)) { g_store = s; g_cat = -1; g_sel_idx = -1; g_inv_marked.clear(); } }
             ImGui::EndCombo();
         }
-        ImGui::SameLine(); if (ui::ghost("Refresh")) Inventory::ForceRefresh();
+        ImGui::SameLine(); if (ui::ghost(tr("Refresh"))) Inventory::ForceRefresh();
     }
 
     // ---- storages
     if (wide) {
     ui::card_begin("##stores", ImVec2(left, 0));
-    ui::label("Storages"); ImGui::Dummy(ImVec2(0, S(2)));
+    ui::label(tr("Storages")); ImGui::Dummy(ImVec2(0, S(2)));
     for (int s = 0; s < ns; ++s) {
         int c = Inventory::StorageItemCount(s); if (c == 0 && s != g_store) continue;
         char cnt[16]; sprintf_s(cnt, "%d", c);
         ImGui::PushID(s);
-        if (ui::side_item(Inventory::StorageName(s), s == g_store, cnt)) { g_store = s; g_cat = -1; g_sel_idx = -1; g_inv_marked.clear(); }
+        if (ui::side_item(tr(Inventory::StorageName(s)), s == g_store, cnt)) { g_store = s; g_cat = -1; g_sel_idx = -1; g_inv_marked.clear(); }
         ImGui::PopID();
     }
     ImGui::Dummy(ImVec2(0, S(6)));
-    if (ui::ghost("Refresh", -1)) Inventory::ForceRefresh();
+    if (ui::ghost(tr("Refresh"), -1)) Inventory::ForceRefresh();
     ui::card_end();
     ImGui::SameLine();
     }
@@ -210,11 +210,11 @@ static void draw_inventory() {
     // ---- grid
     ImGui::BeginGroup();
     const float mid = avail - left - side - (wide ? S(16) : S(8));
-    ImGui::SetNextItemWidth(mid - S(150)); ImGui::InputTextWithHint("##invf", "Search items...", g_inv_filter, sizeof g_inv_filter);
-    ImGui::SameLine(); if (ImGui::Checkbox("Select several", &g_inv_multi)) g_inv_marked.clear();
+    ImGui::SetNextItemWidth(mid - S(150)); ImGui::InputTextWithHint("##invf", tr("Search items..."), g_inv_filter, sizeof g_inv_filter);
+    ImGui::SameLine(); if (ImGui::Checkbox(tr("Select several"), &g_inv_multi)) g_inv_marked.clear();
     int nc = Inventory::CategoryCount(g_store);
     ImGui::BeginChild("##chips", ImVec2(mid, (ImGui::GetFrameHeight() + S(5)) * 2 + S(4)), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
-    if (ui::chip("All", g_cat == -1)) g_cat = -1;
+    if (ui::chip(tr("All"), g_cat == -1)) g_cat = -1;
     for (int c = 0; c < nc; ++c) {
         char l[96]; sprintf_s(l, "%s  %d", Inventory::CategoryName(g_store, c), Inventory::ItemCount(g_store, c));
         ui::chip_wrap(l);
@@ -241,7 +241,7 @@ static void draw_inventory() {
             grid_next(col, cols); ++shown;
         }
     }
-    if (!shown) ImGui::TextDisabled("This storage is empty.");
+    if (!shown) ImGui::TextDisabled("%s", tr("This storage is empty."));
     ImGui::EndChild();
     ImGui::EndGroup();
     ImGui::SameLine();
@@ -250,12 +250,12 @@ static void draw_inventory() {
     ui::card_begin("##invside", ImVec2(side, 0));
     Inventory::ItemInfo it{};
     if (g_inv_multi) {
-        ui::label("Selection");
-        ImGui::TextWrapped("Click items to select them. %d selected.", (int)g_inv_marked.size());
-        if (!g_remove_queue.empty()) ImGui::TextColored(ui::rgbv(ui::kAmber), "Removing... %d left", (int)g_remove_queue.size());
+        ui::label(tr("Selection"));
+        ImGui::TextWrapped(tr("Click items to select them. %d selected."), (int)g_inv_marked.size());
+        if (!g_remove_queue.empty()) ImGui::TextColored(ui::rgbv(ui::kAmber), tr("Removing... %d left"), (int)g_remove_queue.size());
         ImGui::BeginDisabled(g_inv_marked.empty() || !g_remove_queue.empty());
-        if (ui::ghost("Clear selection", -1)) g_inv_marked.clear();
-        if (ui::danger("Delete selected (hold Shift)") && ImGui::GetIO().KeyShift) {
+        if (ui::ghost(tr("Clear selection"), -1)) g_inv_marked.clear();
+        if (ui::danger(tr("Delete selected (hold Shift)")) && ImGui::GetIO().KeyShift) {
             guard_note_feature("items:remove_bulk");
             int skipped = 0;
             for (auto& m : g_inv_marked) {
@@ -268,29 +268,29 @@ static void draw_inventory() {
             if (skipped) toast(std::to_string(skipped) + " quest / key item(s) were skipped");
         }
         ImGui::EndDisabled();
-        ImGui::TextDisabled("Deleted items go to Recover.");
+        ImGui::TextDisabled("%s", tr("Deleted items go to Recover."));
     } else if (g_sel_idx >= 0 && g_sel_st == g_store && Inventory::GetItemInfo(g_sel_st, g_sel_cat, g_sel_idx, &it) && it.typeId) {
         detail_header(it, Inventory::CategoryName(g_sel_st, g_sel_cat));
         ImGui::Separator();
         bool locked = !Inventory::EditsPersist();
-        if (locked) ImGui::TextColored(ui::rgbv(ui::kAmber), "Editing waits for your save to finish loading.");
-        if (tx_active()) ImGui::TextColored(ui::rgbv(ui::kAmber), "The game is saving - edits wait.");
-        ui::label("Current quantity");
+        if (locked) ImGui::TextColored(ui::rgbv(ui::kAmber), "%s", tr("Editing waits for your save to finish loading."));
+        if (tx_active()) ImGui::TextColored(ui::rgbv(ui::kAmber), "%s", tr("The game is saving - edits wait."));
+        ui::label(tr("Current quantity"));
         ui::stepper("##eq", &g_edit_qty, 1, 999999);
         auto step = [&](const char* l, long long d) { if (ui::ghost(l)) g_edit_qty = std::max<long long>(1, std::min<long long>(999999, g_edit_qty + d)); ImGui::SameLine(0, S(4)); };
         step("-10", -10); step("+10", 10); step("+100", 100); ImGui::NewLine();
         ImGui::BeginDisabled(locked || tx_active());
-        if (ui::primary("APPLY CHANGES")) {
+        if (ui::primary(tr("APPLY CHANGES"))) {
             guard_note_feature("items:set_qty");
             if (Inventory::SetQuantity(g_sel_st, g_sel_cat, g_sel_idx, g_edit_qty)) toast(std::string("Set ") + (it.name ? it.name : "item") + " to " + std::to_string(g_edit_qty));
         }
-        if (ui::ghost("Add one more copy", -1)) { guard_note_feature("items:add"); Inventory::AddItem(it.typeId, 1); }
-        if (ui::danger("DELETE ITEM (hold Shift)") && ImGui::GetIO().KeyShift) {
+        if (ui::ghost(tr("Add one more copy"), -1)) { guard_note_feature("items:add"); Inventory::AddItem(it.typeId, 1); }
+        if (ui::danger(tr("DELETE ITEM (hold Shift)")) && ImGui::GetIO().KeyShift) {
             guard_note_feature("items:remove");
             if (Inventory::RemoveItem(g_sel_st, g_sel_cat, g_sel_idx)) { toast(std::string("Removed ") + (it.name ? it.name : "item") + " - it's in Recover"); Inventory::ForceRefresh(); g_sel_idx = -1; }
         }
         ImGui::EndDisabled();
-    } else { ui::label("Item"); ImGui::TextDisabled("Select an item to edit it."); }
+    } else { ui::label(tr("Item")); ImGui::TextDisabled("%s", tr("Select an item to edit it.")); }
     ui::card_end();
 }
 
@@ -309,7 +309,7 @@ static void add_now(const Inventory::ItemInfo& it, bool prot) {
 }
 
 static void draw_spawner() {
-    if (!Inventory::CatalogReady()) { ImGui::TextDisabled("Building the item catalog (first open takes a moment)..."); Inventory::CatalogCategoryCount(); return; }
+    if (!Inventory::CatalogReady()) { ImGui::TextDisabled("%s", tr("Building the item catalog (first open takes a moment)...")); Inventory::CatalogCategoryCount(); return; }
     fav_load(); cat_index_build();
     const int nc = Inventory::CatalogCategoryCount();
     const float avail = ImGui::GetContentRegionAvail().x;
@@ -317,11 +317,11 @@ static void draw_spawner() {
     const float left = wide ? S(200) : 0.f, side = wide ? S(300) : S(240);
     const bool busy = Inventory::AddStatus() == Inventory::AddState::Pending || tx_active();
     if (!wide) {
-        char favl0[48]; sprintf_s(favl0, "Favorites (%d)", (int)g_fav.size());
+        char favl0[128]; snprintf(favl0, sizeof favl0, tr("Favorites (%d)"), (int)g_fav.size());
         ImGui::SetNextItemWidth(S(220));
-        if (ImGui::BeginCombo("##ccat", g_ccat == -2 ? favl0 : g_ccat < 0 ? "All" : Inventory::CatalogCategoryName(g_ccat), ImGuiComboFlags_HeightLarge)) {
+        if (ImGui::BeginCombo("##ccat", g_ccat == -2 ? favl0 : g_ccat < 0 ? tr("All") : Inventory::CatalogCategoryName(g_ccat), ImGuiComboFlags_HeightLarge)) {
             if (ImGui::Selectable(favl0, g_ccat == -2)) g_ccat = -2;
-            if (ImGui::Selectable("All", g_ccat == -1)) g_ccat = -1;
+            if (ImGui::Selectable(tr("All"), g_ccat == -1)) g_ccat = -1;
             for (int c = 0; c < nc; ++c) { char l[96]; sprintf_s(l, "%s (%d)", Inventory::CatalogCategoryName(c), Inventory::CatalogItemCount(c)); if (ImGui::Selectable(l, g_ccat == c)) g_ccat = c; }
             ImGui::EndCombo();
         }
@@ -330,11 +330,11 @@ static void draw_spawner() {
     // ---- categories
     if (wide) {
     ui::card_begin("##ccats", ImVec2(left, 0));
-    ui::label("Categories"); ImGui::Dummy(ImVec2(0, S(2)));
-    char favl[48]; sprintf_s(favl, "Favorites");
+    ui::label(tr("Categories")); ImGui::Dummy(ImVec2(0, S(2)));
+    char favl[128]; snprintf(favl, sizeof favl, "%s", tr("Favorites"));
     char fc[16]; sprintf_s(fc, "%d", (int)g_fav.size());
     if (ui::side_item(favl, g_ccat == -2, fc)) g_ccat = -2;
-    if (ui::side_item("All", g_ccat == -1)) g_ccat = -1;
+    if (ui::side_item(tr("All"), g_ccat == -1)) g_ccat = -1;
     for (int c = 0; c < nc; ++c) {
         char n[16]; sprintf_s(n, "%d", Inventory::CatalogItemCount(c));
         ImGui::PushID(c); if (ui::side_item(Inventory::CatalogCategoryName(c), g_ccat == c, n)) g_ccat = c; ImGui::PopID();
@@ -346,11 +346,11 @@ static void draw_spawner() {
     // ---- list / grid
     ImGui::BeginGroup();
     const float mid = avail - left - side - (wide ? S(16) : S(8));
-    ImGui::SetNextItemWidth(std::max(S(120), mid - S(250))); ImGui::InputTextWithHint("##cf", "Search items...", g_cat_filter, sizeof g_cat_filter);
-    ImGui::SameLine(); ImGui::TextDisabled("Qty"); ImGui::SameLine();
+    ImGui::SetNextItemWidth(std::max(S(120), mid - S(250))); ImGui::InputTextWithHint("##cf", tr("Search items..."), g_cat_filter, sizeof g_cat_filter);
+    ImGui::SameLine(); ImGui::TextDisabled("%s", tr("Qty")); ImGui::SameLine();
     ui::stepper("##aq0", &g_add_qty, 1, 9999, S(120));
-    ImGui::SameLine(); if (ui::ghost(g_add_list ? "Grid" : "List")) g_add_list = !g_add_list;
-    if (ImGui::Checkbox("Pick several", &g_add_multi)) g_add_marked.clear();
+    ImGui::SameLine(); if (ui::ghost(g_add_list ? tr("Grid") : tr("List"))) g_add_list = !g_add_list;
+    if (ImGui::Checkbox(tr("Pick several"), &g_add_multi)) g_add_marked.clear();
     ImGui::BeginChild("##catgrid", ImVec2(mid, 0));
     const float sz = S(78);
     int cols = std::max(1, (int)((ImGui::GetContentRegionAvail().x + S(7)) / (sz + S(7)))), col = 0, shown = 0;
@@ -384,7 +384,7 @@ static void draw_spawner() {
             const ImVec2 bp(p.x + h + S(4), p.y + S(7));
             ImGui::SetCursorScreenPos(bp);
             ImGui::BeginDisabled(busy);
-            if (ui::button_fill("Add", ui::kGoldDeep, 0x5A4720, S(48), h - S(14))) { g_csel_cat = c; g_csel = i; add_now(it, prot); }
+            if (ui::button_fill(tr("Add"), ui::kGoldDeep, 0x5A4720, S(48), h - S(14))) { g_csel_cat = c; g_csel = i; add_now(it, prot); }
             ImGui::EndDisabled();
             ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + h + S(2)));
             if (row_click) { if (g_add_multi) { if (!g_add_marked.erase(it.typeId)) g_add_marked.insert(it.typeId); } g_csel_cat = c; g_csel = i; }
@@ -397,7 +397,7 @@ static void draw_spawner() {
                 g_csel_cat = c; g_csel = i;
             }
             star_overlay(g_fav.count(it.typeId) > 0);
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s\n%s\n%s%s", it.name ? it.name : "?", it.key ? it.key : "", cname, Inventory::IsTypeIdOwned(it.typeId) ? "\nYou have this" : "");
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s\n%s\n%s%s", it.name ? it.name : "?", it.key ? it.key : "", cname, Inventory::IsTypeIdOwned(it.typeId) ? (std::string("\n") + tr("You have this")).c_str() : "");
             grid_next(col, cols); ++shown;
         }
     };
@@ -409,11 +409,11 @@ static void draw_spawner() {
             if (g_cat_filter[0] && !lc_contains(it.name, g_cat_filter) && !lc_contains(it.key, g_cat_filter)) continue;
             entry(f->second.first, f->second.second, it, cname);
         }
-        if (!shown) ImGui::TextDisabled("No favorites yet - select an item and press the star.");
+        if (!shown) ImGui::TextDisabled("%s", tr("No favorites yet - select an item and press the star."));
     }
     for (int c = 0; c < nc && shown < kMax && g_ccat != -2; ++c) {
         if (g_ccat >= 0 && c != g_ccat) continue;
-        if (g_ccat < 0 && !g_cat_filter[0]) { if (shown == 0) ImGui::TextDisabled("Type a name or pick a category."); break; }
+        if (g_ccat < 0 && !g_cat_filter[0]) { if (shown == 0) ImGui::TextDisabled("%s", tr("Type a name or pick a category.")); break; }
         const char* cname = Inventory::CatalogCategoryName(c);
         for (int i = 0; i < Inventory::CatalogItemCount(c) && shown < kMax; ++i) {
             Inventory::ItemInfo it{};
@@ -422,7 +422,7 @@ static void draw_spawner() {
             entry(c, i, it, cname);
         }
     }
-    if (shown >= kMax) { ImGui::NewLine(); ImGui::TextDisabled("Showing the first %d - narrow the search.", kMax); }
+    if (shown >= kMax) { ImGui::NewLine(); ImGui::TextDisabled(tr("Showing the first %d - narrow the search."), kMax); }
     ImGui::EndChild();
     ImGui::EndGroup();
     ImGui::SameLine();
@@ -433,29 +433,29 @@ static void draw_spawner() {
     if (g_csel >= 0 && Inventory::GetCatalogItem(g_csel_cat, g_csel, &it) && it.typeId) {
         const char* cname = Inventory::CatalogCategoryName(g_csel_cat);
         const bool prot = is_protected(it, cname);
-        char sub[96]; sprintf_s(sub, "%s  -  tier %u", cname, it.tier);
+        char sub[192]; snprintf(sub, sizeof sub, tr("%s  -  tier %u"), cname, it.tier);
         detail_header(it, sub);
-        if (Inventory::IsTypeIdOwned(it.typeId)) ImGui::TextColored(ui::rgbv(ui::kGreen), "You already have this");
-        if (prot) ImGui::TextColored(ui::rgbv(ui::kAmber), "Quest / key item: adding it can confuse quest progress. Hold Shift to add anyway.");
+        if (Inventory::IsTypeIdOwned(it.typeId)) ImGui::TextColored(ui::rgbv(ui::kGreen), "%s", tr("You already have this"));
+        if (prot) ImGui::TextColored(ui::rgbv(ui::kAmber), "%s", tr("Quest / key item: adding it can confuse quest progress. Hold Shift to add anyway."));
         ImGui::Separator();
-        ui::label("Quantity");
+        ui::label(tr("Quantity"));
         ui::stepper("##aq", &g_add_qty, 1, 9999);
         auto pick = [&](const char* l, long long v) { if (ui::chip(l, g_add_qty == v)) g_add_qty = v; ImGui::SameLine(0, S(5)); };
         pick("1", 1); pick("10", 10); pick("100", 100); pick("999", 999); ImGui::NewLine();
         ImGui::BeginDisabled(busy);
-        if (ui::primary(busy ? "ADDING..." : "ADD TO INVENTORY", -1, S(38))) add_now(it, prot);
+        if (ui::primary(busy ? tr("ADDING...") : tr("ADD TO INVENTORY"), -1, S(38))) add_now(it, prot);
         ImGui::EndDisabled();
         const bool fav = g_fav.count(it.typeId) > 0;
-        if (ui::ghost(fav ? "* Saved to favorites" : "Save to favorites", -1)) fav_toggle(it.typeId);
-    } else { ui::label("Item"); ImGui::TextDisabled("Select an item to preview it. The red Add button adds it straight away."); }
+        if (ui::ghost(fav ? tr("* Saved to favorites") : tr("Save to favorites"), -1)) fav_toggle(it.typeId);
+    } else { ui::label(tr("Item")); ImGui::TextDisabled("%s", tr("Select an item to preview it. The red Add button adds it straight away.")); }
     // several at once: marked items, or every favorite
     if (g_add_multi || g_ccat == -2) {
         ImGui::Separator();
         std::vector<uint16_t> batch(g_add_multi ? g_add_marked.begin() : g_fav.begin(), g_add_multi ? g_add_marked.end() : g_fav.end());
         auto bs = Inventory::BulkAddStatus();
-        if (bs.active) ImGui::Text("Adding %d / %d...", bs.added + bs.failed, bs.total);
+        if (bs.active) ImGui::Text(tr("Adding %d / %d..."), bs.added + bs.failed, bs.total);
         ImGui::BeginDisabled(batch.empty() || bs.active || tx_active());
-        char bl[64]; sprintf_s(bl, g_add_multi ? "ADD %d PICKED x%lld" : "ADD ALL %d FAVORITES x%lld", (int)batch.size(), g_add_qty);
+        char bl[192]; snprintf(bl, sizeof bl, g_add_multi ? tr("ADD %d PICKED x%lld") : tr("ADD ALL %d FAVORITES x%lld"), (int)batch.size(), g_add_qty);
         if (ui::primary(bl)) {
             guard_note_feature("items:add_bulk");
             std::vector<uint16_t> ok_ids;   // quest / key items never go in by bulk
@@ -473,7 +473,7 @@ static void draw_spawner() {
     if (g_add_wait) {
         auto st = Inventory::AddStatus();
         if (st == Inventory::AddState::Added) { toast("Item added - reopen your inventory to see it"); g_add_wait = false; Inventory::ForceRefresh(); }
-        else if (st == Inventory::AddState::Failed) { toast("Item was not added (see Bridge log)"); g_add_wait = false; }
+        else if (st == Inventory::AddState::Failed) { toast(WB_PUBLIC ? "Item was not added (see trainer.log)" : "Item was not added (see Bridge log)"); g_add_wait = false; }
     }
     ui::card_end();
 }
@@ -481,14 +481,14 @@ static void draw_spawner() {
 // ------------------------------------------------------------------ recover: everything you lost (deleted, sold, discarded)
 static void draw_recover() {
     int n = Inventory::GetLostItemsCount();
-    ImGui::TextDisabled("Items you deleted, sold or discarded - put any of them back. Refinement, dyes and sockets are not kept.");
+    ImGui::TextDisabled("%s", tr("Items you deleted, sold or discarded - put any of them back. Refinement, dyes and sockets are not kept."));
     ImGui::BeginDisabled(n == 0 || tx_active());
-    if (ui::primary("RESTORE EVERYTHING", S(200))) { int r = Inventory::RestoreAllLostItems(); toast("Restored " + std::to_string(r) + " item(s)"); Inventory::ForceRefresh(); }
+    if (ui::primary(tr("RESTORE EVERYTHING"), S(200))) { int r = Inventory::RestoreAllLostItems(); toast("Restored " + std::to_string(r) + " item(s)"); Inventory::ForceRefresh(); }
     ImGui::SameLine();
-    if (ui::ghost("Clear the list (hold Shift)") && ImGui::GetIO().KeyShift) Inventory::ClearLostItems();
+    if (ui::ghost(tr("Clear the list (hold Shift)")) && ImGui::GetIO().KeyShift) Inventory::ClearLostItems();
     ImGui::EndDisabled();
     ImGui::BeginChild("##lost");
-    if (!n) ImGui::TextDisabled("Nothing here yet.");
+    if (!n) ImGui::TextDisabled("%s", tr("Nothing here yet."));
     for (int i = n - 1; i >= 0; --i) {   // newest first
         Inventory::LostItemRecord r{};
         if (!Inventory::GetLostItem(i, &r)) continue;
@@ -501,11 +501,11 @@ static void draw_recover() {
         trinity::ui::DrawItemIcon(dl, r.icon, ImVec2(p.x + S(7), p.y + S(6)), ImVec2(p.x + h - S(3), p.y + h - S(6)));
         char t[160]; sprintf_s(t, "%s  x%lld", r.name, (long long)r.qty);
         dl->AddText(ImVec2(p.x + h + S(10), p.y + S(6)), ui::rgb(ui::kText), t);
-        char s2[160]; sprintf_s(s2, "%s  -  %s", r.source, r.timeStr);
+        char s2[256]; snprintf(s2, sizeof s2, "%s  -  %s", tr(r.source), r.timeStr);
         dl->AddText(ImVec2(p.x + h + S(10), p.y + S(26)), ui::rgb(ui::kDim), s2);
         ImGui::SetCursorScreenPos(ImVec2(p.x + w - S(96), p.y + (h - ImGui::GetFrameHeight() - S(6)) * 0.5f));
         ImGui::BeginDisabled(tx_active());
-        if (ui::primary("Restore", S(86))) { if (Inventory::RestoreLostItem(i)) { toast(std::string("Restored ") + r.name); Inventory::ForceRefresh(); } }
+        if (ui::primary(tr("Restore"), S(86))) { if (Inventory::RestoreLostItem(i)) { toast(std::string("Restored ") + r.name); Inventory::ForceRefresh(); } }
         ImGui::EndDisabled();
         ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + h + S(5)));
         ImGui::PopID();
@@ -571,20 +571,20 @@ static std::string perk_help(const std::string& name, const std::string& example
         {"Lava", "Protection from lava / extreme heat zones."}, {"Passive Combo", "Extra combo attack from abyss gear."},
     };
     std::string out;
-    for (auto& k : kw) if (name.find(k.k) != std::string::npos) { out = k.d; break; }
+    for (auto& k : kw) if (name.find(k.k) != std::string::npos) { out = tr(k.d); break; }
     if (name.rfind("Passive ", 0) == 0 && out.empty())
-        out = "Special abyss-gear skill: gives the item the active/passive ability of that boss or legendary weapon (the same effect as socketing its abyss gear).";
+        out = tr("Special abyss-gear skill: gives the item the active/passive ability of that boss or legendary weapon (the same effect as socketing its abyss gear).");
     // the game's own abyss gear that carries this perk: show its name and Trinity's effect note
     if (!example.empty()) {
         const uint16_t t = Inventory::FindTypeIdByKey(example.c_str());
         char nm[96] = "";
         if (t && Inventory::NameForTypeId(t, nm, sizeof nm) && nm[0]) {
             const char* fx = trinity::game::Equipment::GetGearBuffDescription(nm);
-            out += std::string(out.empty() ? "" : "\n") + "Same effect as: " + nm;
+            out += std::string(out.empty() ? "" : "\n") + tr("Same effect as:") + " " + nm;
             if (fx && *fx && strcmp(fx, "Abyss Power") != 0) out += std::string(" (") + fx + ")";
-        } else out += std::string(out.empty() ? "" : "\n") + "Found on: " + example;
+        } else out += std::string(out.empty() ? "" : "\n") + tr("Found on:") + " " + example;
     }
-    if (out.empty()) out = "A game equipment effect. Level above the max seen may do nothing.";
+    if (out.empty()) out = tr("A game equipment effect. Level above the max seen may do nothing.");
     return out;
 }
 
@@ -626,7 +626,7 @@ static long long saved_raw(int l, int k) {
 
 static void draw_forge() {
     { const int rt = g_f_reselect.exchange(0); if (rt && rt == (int)g_f_type) forge_select(g_f_type, g_f_key.c_str()); }
-    if (!Inventory::Ready()) { ImGui::TextDisabled("Reading your inventory..."); return; }
+    if (!Inventory::Ready()) { ImGui::TextDisabled("%s", tr("Reading your inventory...")); return; }
     Inventory::Refresh();
     const float avail = ImGui::GetContentRegionAvail().x;
     const float side = std::max(S(360), avail * 0.46f), sz = S(78);
@@ -634,8 +634,8 @@ static void draw_forge() {
     // ---- left: equipment you own (or every game item)
     ImGui::BeginGroup();
     const float mid = avail - side - S(8);
-    ImGui::SetNextItemWidth(mid - S(170)); ImGui::InputTextWithHint("##ff", "Search equipment...", g_f_filter, sizeof g_f_filter);
-    ImGui::SameLine(); ImGui::Checkbox("All game items", &g_f_all);
+    ImGui::SetNextItemWidth(mid - S(170)); ImGui::InputTextWithHint("##ff", tr("Search equipment..."), g_f_filter, sizeof g_f_filter);
+    ImGui::SameLine(); ImGui::Checkbox(tr("All game items"), &g_f_all);
     ImGui::BeginChild("##fgrid", ImVec2(mid, 0));
     int cols = std::max(1, (int)((ImGui::GetContentRegionAvail().x + S(7)) / (sz + S(7)))), col = 0, shown = 0;
     std::set<uint16_t> seen;
@@ -654,8 +654,8 @@ static void draw_forge() {
         grid_next(col, cols); ++shown;
     };
     if (g_f_all) {
-        if (!Inventory::CatalogReady()) ImGui::TextDisabled("Item list loading...");
-        else if (!g_f_filter[0]) ImGui::TextDisabled("Type a name to search every item in the game.");
+        if (!Inventory::CatalogReady()) ImGui::TextDisabled("%s", tr("Item list loading..."));
+        else if (!g_f_filter[0]) ImGui::TextDisabled("%s", tr("Type a name to search every item in the game."));
         else for (int c = 0; c < Inventory::CatalogCategoryCount() && shown < 300; ++c)
             for (int i = 0; i < Inventory::CatalogItemCount(c) && shown < 300; ++i) { Inventory::ItemInfo it{}; if (Inventory::GetCatalogItem(c, i, &it)) cell(it); }
     } else {
@@ -666,7 +666,7 @@ static void draw_forge() {
                 for (int i = 0; i < Inventory::ItemCount(st, c); ++i) { Inventory::ItemInfo it{}; if (Inventory::GetItemInfo(st, c, i, &it)) cell(it); }
         }
     }
-    if (!shown && !(g_f_all && !g_f_filter[0])) ImGui::TextDisabled("No equipment found.");
+    if (!shown && !(g_f_all && !g_f_filter[0])) ImGui::TextDisabled("%s", tr("No equipment found."));
     ImGui::EndChild();
     ImGui::EndGroup();
     ImGui::SameLine();
@@ -674,38 +674,38 @@ static void draw_forge() {
     // ---- right: the forge card
     ui::card_begin("##forge", ImVec2(side, 0));
     if (!g_f_type) {
-        ui::label("Forge");
-        ImGui::TextWrapped("Pick a weapon, armor or accessory. You can change its rarity and add or raise stats.");
+        ui::label(tr("Forge"));
+        ImGui::TextWrapped("%s", tr("Pick a weapon, armor or accessory. You can change its rarity and add or raise stats."));
         ImGui::Dummy(ImVec2(0, S(6)));
-        ImGui::TextDisabled("Changes apply to every copy of that item and come back each time the trainer starts. They are not written to your save - Reset puts the item back to normal.");
+        ImGui::TextDisabled("%s", tr("Changes apply to every copy of that item and come back each time the trainer starts. They are not written to your save - Reset puts the item back to normal."));
         ui::card_end(); return;
     }
     const ULONGLONG now = GetTickCount64();
     if (now - g_f_read > 1000 || g_f_item.is_null()) { g_f_item = forge_item_json(g_f_type, g_f_level); g_f_read = now; }
-    if (g_f_item.is_null()) { ImGui::TextDisabled("Item not readable."); ui::card_end(); return; }
+    if (g_f_item.is_null()) { ImGui::TextDisabled("%s", tr("Item not readable.")); ui::card_end(); return; }
 
     Inventory::ItemInfo hdr{}; char icon[96] = "";
     Inventory::IconForTypeId(g_f_type, icon, sizeof icon);
     const std::string nm = g_f_item.value("name", g_f_key);
     hdr.name = nm.c_str(); hdr.key = g_f_key.c_str(); hdr.icon = icon; hdr.tier = (uint8_t)g_f_item.value("tier", 0);
-    detail_header(hdr, g_f_saved.is_null() ? "Vanilla" : "Forged");
+    detail_header(hdr, g_f_saved.is_null() ? tr("Vanilla") : tr("Forged"));
     ImGui::Separator();
 
     // rarity
-    ui::label("Rarity");
-    if (ui::chip("Keep", g_f_tier < 0)) g_f_tier = -1;
+    ui::label(tr("Rarity"));
+    if (ui::chip(tr("Keep"), g_f_tier < 0)) g_f_tier = -1;
     for (int t = 0; t < 6; ++t) {
-        ui::chip_wrap(kTierNames[t]);
+        ui::chip_wrap(tr(kTierNames[t]));
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(tier_col(t)));
-        ImGui::PushID(t); if (ui::chip(kTierNames[t], g_f_tier == t)) g_f_tier = t; ImGui::PopID();
+        ImGui::PushID(t); if (ui::chip(tr(kTierNames[t]), g_f_tier == t)) g_f_tier = t; ImGui::PopID();
         ImGui::PopStyleColor();
     }
-    ImGui::TextDisabled("Shows in the tooltip and sell price; the grid colour may update after the game reloads.");
+    ImGui::TextDisabled("%s", tr("Shows in the tooltip and sell price; the grid colour may update after the game reloads."));
 
     // refine preview
     const int levels = g_f_item.value("levels", 1);
     if (levels > 1) {
-        ui::label("Preview at refinement");
+        ui::label(tr("Preview at refinement"));
         ImGui::SetNextItemWidth(-1);
         if (ImGui::SliderInt("##flv", &g_f_level, 0, levels - 1)) g_f_read = 0;
     }
@@ -724,26 +724,26 @@ static void draw_forge() {
     }
     rows.erase(std::remove_if(rows.begin(), rows.end(), [](const Row& r) { return r.base == 0 && !g_f_bonus.count({ r.list, r.key }) && r.list < 3; }), rows.end());
 
-    ui::label("Stats  (base  +  your bonus)");
+    ui::label(tr("Stats  (base  +  your bonus)"));
     if (ImGui::BeginTable("##fst", 4, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) {
-        ImGui::TableSetupColumn("Stat", 0, 2.2f); ImGui::TableSetupColumn("Base", 0, 0.8f); ImGui::TableSetupColumn("Bonus", 0, 2.2f); ImGui::TableSetupColumn("Total", 0, 0.9f);
+        ImGui::TableSetupColumn(tr("Stat"), 0, 2.2f); ImGui::TableSetupColumn(tr("Base"), 0, 0.8f); ImGui::TableSetupColumn(tr("Bonus"), 0, 2.2f); ImGui::TableSetupColumn(tr("Total"), 0, 0.9f);
         for (auto& r : rows) {
             ImGui::PushID(r.list * 1000 + r.key);
             ImGui::TableNextRow();
-            ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(r.label.c_str());
+            ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(tr(r.label).c_str());
             if (ImGui::IsItemHovered()) {
                 if (r.list == 4) { std::string ex; static json pk; if (pk.is_null()) { json rr = forge_call("forge.perks", json::object()); pk = rr.value("ok", false) ? rr["data"] : json::array(); }
                                    for (auto& p : pk) if (p["key"] == r.key) ex = p.value("example", std::string());
                                    ImGui::SetTooltip("%s", perk_help(r.label, ex).c_str()); }
-                else if (const char* hs = stat_help(r.list, r.key)) ImGui::SetTooltip("%s", hs);
+                else if (const char* hs = stat_help(r.list, r.key)) ImGui::SetTooltip("%s", tr(hs));
             }
-            ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled(r.list >= 3 ? "Lv %lld" : "%lld", r.base);
+            ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding(); ImGui::TextDisabled(r.list >= 3 ? tr("Lv %lld") : "%lld", r.base);
             ImGui::TableNextColumn();
             long long b = g_f_bonus.count({ r.list, r.key }) ? g_f_bonus[{ r.list, r.key }] : 0;
             const long long lim = r.list >= 3 ? 20 : 100000;
             if (ui::stepper("##b", &b, -r.base, lim)) { if (b) g_f_bonus[{ r.list, r.key }] = b; else g_f_bonus.erase({ r.list, r.key }); }
             ImGui::TableNextColumn(); ImGui::AlignTextToFramePadding();
-            ImGui::TextColored(ui::rgbv(b > 0 ? ui::kGreen : b < 0 ? ui::kAmber : ui::kText), r.list >= 3 ? "Lv %lld" : "%lld", r.base + b);
+            ImGui::TextColored(ui::rgbv(b > 0 ? ui::kGreen : b < 0 ? ui::kAmber : ui::kText), r.list >= 3 ? tr("Lv %lld") : "%lld", r.base + b);
             ImGui::PopID();
         }
         ImGui::EndTable();
@@ -751,13 +751,13 @@ static void draw_forge() {
 
     // add a stat
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##fadd", "+ Add a stat")) {
+    if (ImGui::BeginCombo("##fadd", tr("+ Add a stat"))) {
         for (auto& d : kForgeStats) {
             bool have = g_f_bonus.count({ d.list, d.key }) != 0;
             for (auto& r : rows) if (r.list == d.list && r.key == d.key) have = true;
             if (have) continue;
-            if (ImGui::Selectable(d.label)) g_f_bonus[{ d.list, d.key }] = d.list == 3 ? 1 : (d.key == 0 ? 100 : 10);
-            if (ImGui::IsItemHovered()) if (const char* hs = stat_help(d.list, d.key)) ImGui::SetTooltip("%s", hs);
+            if (ImGui::Selectable(tr(d.label))) g_f_bonus[{ d.list, d.key }] = d.list == 3 ? 1 : (d.key == 0 ? 100 : 10);
+            if (ImGui::IsItemHovered()) if (const char* hs = stat_help(d.list, d.key)) ImGui::SetTooltip("%s", tr(hs));
         }
         ImGui::EndCombo();
     }
@@ -766,28 +766,29 @@ static void draw_forge() {
         static json perks; static char pf[48] = {};
         if (perks.is_null()) { json r = forge_call("forge.perks", json::object()); perks = r.value("ok", false) ? r["data"] : json::array(); }
         ImGui::SetNextItemWidth(-1);
-        if (ImGui::BeginCombo("##fperk", "+ Add a perk (from any item in the game)", ImGuiComboFlags_HeightLarge)) {
-            ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##pf", "Filter perks...", pf, sizeof pf);
+        if (ImGui::BeginCombo("##fperk", tr("+ Add a perk (from any item in the game)"), ImGuiComboFlags_HeightLarge)) {
+            ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##pf", tr("Filter perks..."), pf, sizeof pf);
             for (auto& p : perks) {
                 const int k = p["key"]; const std::string pn = p["name"];
                 if (pf[0] && !lc_contains(pn.c_str(), pf)) continue;
                 bool have = g_f_bonus.count({ 4, k }) != 0;
                 for (auto& r : rows) if (r.list == 4 && r.key == k) have = true;
                 if (have) continue;
-                char l[160]; sprintf_s(l, "%s   (max Lv %d, on %d items)##p%d", pn.c_str(), p.value("max_level", 1), p.value("items", 0), k);
+                char ex[160]; snprintf(ex, sizeof ex, tr("(max Lv %d, on %d items)"), p.value("max_level", 1), p.value("items", 0));
+                char l[384]; snprintf(l, sizeof l, "%s   %s##p%d", pn.c_str(), ex, k);
                 if (ImGui::Selectable(l)) g_f_bonus[{ 4, k }] = std::max(1, p.value("max_level", 1));
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", perk_help(pn, p.value("example", std::string())).c_str());
             }
             ImGui::EndCombo();
         }
     }
-    ImGui::TextDisabled("Perks are the game's own equipment effects (regen, damage vs bosses, immunities...). Lv above the max seen may do nothing.");
-    ImGui::TextDisabled("Health/Stamina/Spirit/Attack/Defense are points; (Lv) stats are levels like the game shows. Bonuses apply at every refinement level.");
+    ImGui::TextDisabled("%s", tr("Perks are the game's own equipment effects (regen, damage vs bosses, immunities...). Lv above the max seen may do nothing."));
+    ImGui::TextDisabled("%s", tr("Health/Stamina/Spirit/Attack/Defense are points; (Lv) stats are levels like the game shows. Bonuses apply at every refinement level."));
     ImGui::Dummy(ImVec2(0, S(4)));
 
     const bool fbusy = forge_busy();
     ImGui::BeginDisabled(tx_active() || fbusy);
-    if (ui::primary(fbusy ? "FORGING...##fapply" : "FORGE  (apply)##fapply")) {
+    if (ui::primary(fbusy ? trl("FORGING...##fapply").c_str() : trl("FORGE  (apply)##fapply").c_str())) {
         json bon = json::array();
         for (auto& kv : g_f_bonus) bon.push_back({ kv.first.first, kv.first.second, kv.first.first >= 3 ? kv.second : kv.second * 1000 });
         guard_note_feature("forge:set");
@@ -800,9 +801,9 @@ static void draw_forge() {
             toast("Forge failed: the forge worker is not running (trainer starting or reloading)");
     }
     ImGui::EndDisabled();
-    if (ui::ghost("Undo unsaved changes", -1)) forge_select(g_f_type, g_f_key.c_str());
+    if (ui::ghost(tr("Undo unsaved changes"), -1)) forge_select(g_f_type, g_f_key.c_str());
     ImGui::BeginDisabled(g_f_saved.is_null() || fbusy);
-    if (ui::danger("RESET TO VANILLA")) {
+    if (ui::danger(tr("RESET TO VANILLA"))) {
         const int ft = g_f_type; const std::string fnm = nm;
         if (!forge_call_async("forge.restore", { {"type", g_f_type} }, [ft, fnm](const json& r) {
                 toast(r.value("ok", false) ? "Reset " + fnm : "Reset failed: " + r.value("message", std::string())); g_f_reselect = ft; }))
@@ -842,43 +843,45 @@ static void draw_custom() {
     const float side = std::max(S(380), avail * 0.55f), left = avail - side - S(8);
     // ---- left: free dev rows
     ImGui::BeginChild("##cbases", ImVec2(left, 0), ImGuiChildFlags_Borders);
-    ui::label("Base item (unused dev rows)");
+    ui::label(tr("Base item (unused dev rows)"));
     for (auto& c : g_c_cands) {
         const int t = c.value("type", 0);
         const bool usable = c.value("usable", false);
-        char l[200]; sprintf_s(l, "%d  %s  (%s)%s%s##cb%d", t, c.value("key", std::string()).c_str(), c.value("equip", std::string()).c_str(),
-                              c.value("custom", false) ? "  [custom]" : "", c.value("reserved", false) ? "  [reserved]" : c.value("owned", false) ? "  [owned]" : "", t);
+        const std::string tag1 = c.value("custom", false) ? std::string("  ") + tr("[custom]") : std::string();
+        const std::string tag2 = c.value("reserved", false) ? std::string("  ") + tr("[reserved]") : c.value("owned", false) ? std::string("  ") + tr("[owned]") : std::string();
+        char l[320]; snprintf(l, sizeof l, "%d  %s  (%s)%s%s##cb%d", t, c.value("key", std::string()).c_str(), c.value("equip", std::string()).c_str(),
+                              tag1.c_str(), tag2.c_str(), t);
         ImGui::BeginDisabled(!usable);
         if (ImGui::Selectable(l, g_c_base == t)) custom_select(t);
         ImGui::EndDisabled();
     }
-    if (g_c_cands.empty()) ImGui::TextDisabled("Item table not ready.");
+    if (g_c_cands.empty()) ImGui::TextDisabled("%s", tr("Item table not ready."));
     ImGui::EndChild();
     ImGui::SameLine();
     // ---- right: the custom card
     ui::card_begin("##custom", ImVec2(side, 0));
     if (g_c_base < 0) {
-        ui::label("Custom item");
-        ImGui::TextWrapped("Pick an unused dev item on the left, give it your own name and description, and borrow the look of any item of the same kind.");
-        ImGui::TextDisabled("Nothing is written to your save. Restore puts the row back; the trainer re-applies your items each start.");
+        ui::label(tr("Custom item"));
+        ImGui::TextWrapped("%s", tr("Pick an unused dev item on the left, give it your own name and description, and borrow the look of any item of the same kind."));
+        ImGui::TextDisabled("%s", tr("Nothing is written to your save. Restore puts the row back; the trainer re-applies your items each start."));
         ui::card_end(); return;
     }
-    ui::label("Base");
+    ui::label(tr("Base"));
     ImGui::Text("%d  %s", g_c_base, g_c_item.is_object() ? g_c_item.value("key", std::string()).c_str() : "");
-    if (g_c_item.is_object()) ImGui::TextDisabled("Shown now: %s", g_c_item.value("inventory_name", std::string()).c_str());
-    ui::label("Name");
+    if (g_c_item.is_object()) ImGui::TextDisabled(tr("Shown now: %s"), g_c_item.value("inventory_name", std::string()).c_str());
+    ui::label(tr("Name"));
     ImGui::SetNextItemWidth(-1); ImGui::InputText("##cname", g_c_name, sizeof g_c_name);
-    ui::label("Description");
+    ui::label(tr("Description"));
     ImGui::InputTextMultiline("##cdesc", g_c_desc, sizeof g_c_desc, ImVec2(-1, S(80)));
-    ui::label("Look from (same kind of item)");
+    ui::label(tr("Look from (same kind of item)"));
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::InputTextWithHint("##cdq", "Search donor items...", g_c_donor_q, sizeof g_c_donor_q) || g_c_donors.is_null()) {
+    if (ImGui::InputTextWithHint("##cdq", tr("Search donor items..."), g_c_donor_q, sizeof g_c_donor_q) || g_c_donors.is_null()) {
         json r = custom_call_locked("custom.donors", { {"base", g_c_base}, {"q", std::string(g_c_donor_q)}, {"max", 200} });
         g_c_donors = r.value("ok", false) ? r["data"] : json::array();
     }
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##cdonor", g_c_donor.empty() ? "(keep the base look)" : g_c_donor_name.c_str(), ImGuiComboFlags_HeightLarge)) {
-        if (ImGui::Selectable("(keep the base look)", g_c_donor.empty())) { g_c_donor.clear(); g_c_donor_name.clear(); }
+    if (ImGui::BeginCombo("##cdonor", g_c_donor.empty() ? tr("(keep the base look)") : g_c_donor_name.c_str(), ImGuiComboFlags_HeightLarge)) {
+        if (ImGui::Selectable(tr("(keep the base look)"), g_c_donor.empty())) { g_c_donor.clear(); g_c_donor_name.clear(); }
         for (auto& d : g_c_donors) {
             const std::string k = d.value("key", std::string()), n = d.value("name", std::string());
             char l[220]; sprintf_s(l, "%s   (%s)##cd%d", n.c_str(), k.c_str(), d.value("type", 0));
@@ -886,17 +889,17 @@ static void draw_custom() {
         }
         ImGui::EndCombo();
     }
-    ImGui::TextDisabled("Equip it again (or reopen the inventory) to see a new look or name.");
+    ImGui::TextDisabled("%s", tr("Equip it again (or reopen the inventory) to see a new look or name."));
     ImGui::Dummy(ImVec2(0, S(4)));
     ImGui::BeginDisabled(tx_active());
-    if (ui::primary("APPLY")) {
+    if (ui::primary(tr("APPLY"))) {
         guard_note_feature("custom:set");
         json r = custom_call_locked("custom.set", { {"base", g_c_base}, {"name", std::string(g_c_name)}, {"desc", std::string(g_c_desc)}, {"donor", g_c_donor} });
         toast(r.value("ok", false) ? std::string("Custom item applied") : "Custom item failed: " + r.value("message", std::string()));
         g_c_read = 0;
     }
     ImGui::EndDisabled();
-    if (ui::danger("RESTORE (vanilla row)")) {
+    if (ui::danger(tr("RESTORE (vanilla row)"))) {
         json r = custom_call_locked("custom.restore", { {"base", g_c_base} });
         toast(r.value("ok", false) ? std::string("Restored") : "Restore failed: " + r.value("message", std::string()));
         custom_select(g_c_base);
@@ -913,16 +916,19 @@ void draw_item_creator() {
     std::lock_guard<std::mutex> inv_lk(inventory_ui_mutex());   // keep_items (game thread) never runs inside this
     static int sub = 0;
     // status pills
-    char a[64];
+    char a[160];
     const bool cat_ready = Inventory::CatalogReady();
-    if (cat_ready) { int n = 0; for (int c = 0; c < Inventory::CatalogCategoryCount(); ++c) n += Inventory::CatalogItemCount(c); sprintf_s(a, "Items: %d", n); }
-    else sprintf_s(a, "Items: loading");
+    if (cat_ready) { int n = 0; for (int c = 0; c < Inventory::CatalogCategoryCount(); ++c) n += Inventory::CatalogItemCount(c); snprintf(a, sizeof a, tr("Items: %d"), n); }
+    else snprintf(a, sizeof a, "%s", tr("Items: loading"));
     ui::pill(a, cat_ready ? ui::kBlue : ui::kAmber); ImGui::SameLine(0, S(6));
-    ui::pill(Inventory::Ready() ? (Inventory::EditsPersist() ? "Inventory ready" : "Waiting for save") : "Reading inventory",
+    ui::pill(Inventory::Ready() ? (Inventory::EditsPersist() ? tr("Inventory ready") : tr("Waiting for save")) : tr("Reading inventory"),
              Inventory::Ready() && Inventory::EditsPersist() ? ui::kGreen : ui::kAmber); ImGui::SameLine(0, S(6));
-    ui::pill(tx_active() ? "Game saving" : "Edits safe", tx_active() ? ui::kAmber : ui::kGreen);
+    ui::pill(tx_active() ? tr("Game saving") : tr("Edits safe"), tx_active() ? ui::kAmber : ui::kGreen);
     const char* names[] = { "PLAYER INVENTORY", "ADD ITEM", "FORGE", "BLESSINGS", "CUSTOM", "PETS", "RECOVER", "DYE", "TRANSMOG" };
-    ui::tabs(names, 9, &sub);
+    const int nsub = WB_PUBLIC ? 7 : 9;   // public: DYE / TRANSMOG wait for the real transmog + dye system
+    if (sub >= nsub) sub = 0;
+    const char* tn[9]; for (int i = 0; i < nsub; ++i) tn[i] = tr(names[i]);
+    ui::tabs(tn, nsub, &sub);
     if (sub == 0) draw_inventory();
     else if (sub == 1) draw_spawner();
     else if (sub == 2) draw_forge();

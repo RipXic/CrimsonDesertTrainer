@@ -90,6 +90,7 @@ void load_config() {
         g_cfg.lock_input = j.value("lock_input", g_cfg.lock_input);
         g_cfg.backup_minutes = j.value("backup_minutes", g_cfg.backup_minutes);
         g_cfg.tx_cooldown_ms = j.value("tx_cooldown_ms", g_cfg.tx_cooldown_ms);
+        g_cfg.language = j.value("language", g_cfg.language);
     } catch (std::exception& e) {
         log("config.json is not valid JSON (%s) - using defaults. Fix the file and use BRIDGE.RELOAD_CONFIG.", e.what());
     }
@@ -97,7 +98,7 @@ void load_config() {
 
 void save_config() {
     json j = { {"port", g_cfg.port}, {"toggle_key", g_cfg.toggle_key}, {"allow_raw", g_cfg.allow_raw},
-               {"lock_input", g_cfg.lock_input}, {"backup_minutes", g_cfg.backup_minutes}, {"tx_cooldown_ms", g_cfg.tx_cooldown_ms} };
+               {"lock_input", g_cfg.lock_input}, {"backup_minutes", g_cfg.backup_minutes}, {"tx_cooldown_ms", g_cfg.tx_cooldown_ms}, {"language", g_cfg.language} };
     std::ofstream f(g_cfg.root + "\\config.json");
     f << j.dump(2);
 }
@@ -644,12 +645,12 @@ static DWORD WINAPI init_thread(LPVOID) {
     add_main_tick(guard_tick);
     add_main_tick(feature_tick);
     INIT_STEP(panel_init());                    // loads panel.json, registers the panel tick
-    log("Ready (public trainer). Panel hotkey: INSERT.");
+    log("Ready (public trainer). Panel hotkey: %s.", panel_key_name().c_str());
     host_attach_panel();             // after a reload: the host keeps showing 'Reloading...' until now
     if (!host_api()) std::thread([] {   // once per game start: tell the player the trainer is there, once they are in the world
         for (int i = 0; i < 1800 && !trinity::game::Player::Ready(); ++i) Sleep(1000);
         Sleep(3000);
-        toast("Trainer ready - press INSERT to open it");
+        toast("Trainer ready - press " + panel_key_name() + " to open it");
     }).detach();
     return 0;
 }

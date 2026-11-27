@@ -2,6 +2,7 @@
 // Owns: menu toggle, panel theme + fonts, input capture while the panel is open
 // (window messages, raw input, cursor clip/recenter), toasts, and the trinity:: glue symbols.
 #include "common.h"
+#include <fstream>
 #include "trinity_glue.h"
 #include "dx12_hook.h"
 #include "imgui.h"
@@ -108,18 +109,73 @@ static void apply_panel_theme(float k) {
     s.ScaleAllSizes(k);
 }
 
-static void load_fonts(float k) {
+// Every font gets its own letters first; letters it does not have (Cyrillic, Chinese, ...) are merged in from Windows
+// fonts. Only letters that appear in the chosen language are loaded (lang_glyph_text), not whole alphabets.
+static void load_fonts(float k, bool basic = false) {
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;  // layout lives in panel.json
-    io.Fonts->Clear();
+    io.Fonts->Clear(); io.Fonts->TexDesiredWidth = 0;
     g_font_body = g_font_bold = g_font_title = nullptr;
     char win[MAX_PATH]; GetWindowsDirectoryA(win, MAX_PATH);
     std::string f = std::string(win) + "\\Fonts\\";
     auto exists = [](const std::string& p) { return GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES; };
-    if (exists(f + "segoeui.ttf")) g_font_body = io.Fonts->AddFontFromFileTTF((f + "segoeui.ttf").c_str(), 17.f * k);
+    static const ImWchar ranges[] = { 0x0020, 0x00FF, 0x2013, 0x2026, 0x2190, 0x21FF, 0x2600, 0x26FF, 0 };   // latin, dashes, arrows, stars
+
+    // letters beyond that set
+    ImFontGlyphRangesBuilder gb; if (!basic) gb.AddText(lang_glyph_text().c_str());
+    bool any = false, han = false, kana = false, hangul = false, thai = false;
+    for (unsigned c = 0x20; c <= 0xFFFF; ++c) {
+        if (!gb.GetBit(c)) continue;
+        bool base = false; for (const ImWchar* r = ranges; *r; r += 2) if (c >= r[0] && c <= r[1]) base = true;
+        if (base) continue;
+        any = true;
+        if (c >= 0x3040 && c <= 0x30FF) kana = true;
+        else if ((c >= 0x1100 && c <= 0x11FF) || (c >= 0xAC00 && c <= 0xD7AF) || (c >= 0x3130 && c <= 0x318F)) hangul = true;
+        else if (c >= 0x0E00 && c <= 0x0E7F) thai = true;
+        else if (c >= 0x2E80 && c <= 0xFAFF) han = true;
+        else if (c >= 0xFF00 && c <= 0xFFEF) han = true;
+    }
+    ImVector<ImWchar> extra; if (any) gb.BuildRanges(&extra);
+    std::vector<std::string> fb;               // fallback fonts, best first
+    if (any) {
+        auto first = [&](std::initializer_list<const char*> names) { for (auto n : names) if (exists(f + n)) { fb.push_back(f + n); return; } };
+        const std::string lc = lang_code(), own = lang_font_file();
+        if (!own.empty() && exists(own)) fb.push_back(own);
+        first({ "segoeui.ttf" });
+        const bool ja = lc.rfind("ja", 0) == 0, tw = lc.rfind("zh-TW", 0) == 0 || lc.rfind("zh-HK", 0) == 0;
+        if (ja) first({ "YuGothM.ttc", "meiryo.ttc", "msgothic.ttc" });
+        if (han && tw) first({ "msjh.ttc", "mingliu.ttc" });
+        if (hangul) first({ "malgun.ttf" });
+        if (han) first({ "msyh.ttc", "simsun.ttc" });
+        if (kana && !ja) first({ "YuGothM.ttc", "meiryo.ttc", "msgothic.ttc" });
+        if (thai) first({ "LeelawUI.ttf", "tahoma.ttf" });
+    }
+    // each font file is read once and shared (the Chinese ones are ~20 MB); all of it is freed after the atlas is built
+    static std::vector<std::pair<std::string, std::vector<char>>> files;
+    files.clear(); files.reserve(32);
+    auto add = [&](const std::string& path, float px, const ImWchar* r, bool merge) -> ImFont* {
+        std::vector<char>* d = nullptr;
+        for (auto& x : files) if (x.first == path) d = &x.second;
+        if (!d) {
+            std::ifstream in(path, std::ios::binary); if (!in) return nullptr;
+            files.push_back({ path, std::vector<char>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()) });
+            d = &files.back().second;
+        }
+        if (d->size() < 256) return nullptr;
+        ImFontConfig c; c.FontDataOwnedByAtlas = false; c.MergeMode = merge;
+        if (merge) c.OversampleH = 1;     // extra scripts: no oversampling (halves their atlas area; CJK needs none)
+        return io.Fonts->AddFontFromMemoryTTF(d->data(), (int)d->size(), px, &c, r);
+    };
+    auto font = [&](const std::string& path, float px) -> ImFont* {
+        ImFont* o = add(path, px, ranges, false);
+        if (!o) return nullptr;
+        if (any) { add(path, px, extra.Data, true); for (auto& p : fb) if (p != path) add(p, px, extra.Data, true); }
+        return o;
+    };
+    if (exists(f + "segoeui.ttf")) g_font_body = font(f + "segoeui.ttf", 17.f * k);
     if (exists(f + "seguisb.ttf")) {
-        g_font_bold = io.Fonts->AddFontFromFileTTF((f + "seguisb.ttf").c_str(), 16.f * k);
-        g_font_title = io.Fonts->AddFontFromFileTTF((f + "seguisb.ttf").c_str(), 24.f * k);
+        g_font_bold = font(f + "seguisb.ttf", 16.f * k);
+        g_font_title = font(f + "seguisb.ttf", 24.f * k);
     }
     if (!g_font_body) g_font_body = io.Fonts->AddFontDefault();
     if (!g_font_bold) g_font_bold = g_font_body;
@@ -129,13 +185,26 @@ static void load_fonts(float k) {
         const std::string own = g_cfg.root + "\\skin\\font.ttf";
         for (const std::string& p : { own, f + "palab.ttf", f + "georgiab.ttf", f + "timesbd.ttf" }) {
             if (!exists(p)) continue;
-            g_font_skin = io.Fonts->AddFontFromFileTTF(p.c_str(), 26.f * k);
-            g_font_skin_big = io.Fonts->AddFontFromFileTTF(p.c_str(), 44.f * k);
+            g_font_skin = font(p, 26.f * k);
+            g_font_skin_big = font(p, 44.f * k);
             if (g_font_skin && g_font_skin_big) break;
         }
         if (!g_font_skin) g_font_skin = g_font_bold;
         if (!g_font_skin_big) g_font_skin_big = g_font_title;
     }
+    // rasterise now, while the font files are still in memory. DX12 textures are at most 16384 high: a language with
+    // many letters (Chinese) at a large UI scale gets a wide atlas; if it still does not fit, its letters are left out
+    // (they show as ?) rather than the font upload failing and the overlay shutting down.
+    if (any) io.Fonts->TexDesiredWidth = 8192;
+    bool built = io.Fonts->Build();
+    int tw = 0, th = 0; unsigned char* px = nullptr;
+    if (built) io.Fonts->GetTexDataAsAlpha8(&px, &tw, &th);
+    if (!built || !px || th > 16384 || tw > 16384) {
+        log("[lang] font atlas for '%s' does not fit (%dx%d, built %d) - using the basic letters only", lang_code().c_str(), tw, th, built ? 1 : 0);
+        load_fonts(k, true);
+        return;
+    } else log("[overlay] fonts built: atlas %dx%d%s", tw, th, any ? " (with language letters)" : "");
+    files.clear(); files.shrink_to_fit();
 }
 
 // ------------------------------------------------------------------ toasts
@@ -172,7 +241,7 @@ static void draw_toasts() {
         ImGui::Begin(id, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
                                   ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoSavedSettings);
         ImGui::PushStyleColor(ImGuiCol_Text, hex(0xebe5e5));
-        ImGui::TextUnformatted(t.text.c_str());
+        ImGui::TextUnformatted(tr_msg(t.text).c_str());
         ImGui::PopStyleColor();
         y += ImGui::GetWindowHeight() + 6;
         ImGui::End();
@@ -324,6 +393,8 @@ void InitStyle(float uiScale) {
 // INSERT on the keyboard (configurable) or LB + D-pad Down on a controller - rising edge, polled per frame.
 bool PollMenuToggle() {
     static bool was = false, padWas = false;
+    static int last_vk = 0;
+    if (last_vk != wb::g_cfg.toggle_key) { last_vk = wb::g_cfg.toggle_key; was = true; }   // a key just picked in Info: wait for its release
     bool down = (GetAsyncKeyState(wb::g_cfg.toggle_key) & 0x8000) != 0;
     bool edge = down && !was; was = down;
     // controller: LB + D-pad Down opens/closes the panel; Start also closes it while it is open
@@ -437,6 +508,7 @@ static void feed_gamepad(bool active) {
 
 void Render() {
     using namespace wb;
+    if (lang_apply_pending()) ui::g_needFontRebuild = true;   // new language: texts now, its letters on the next frame
     feed_gamepad(g_state.menuOpen);
     ++g_frames;
     ImGuiIO& io = ImGui::GetIO();
@@ -503,6 +575,7 @@ static void client_draw(bool* vis) {
     g_font_body = h->font(0); g_font_bold = h->font(1); g_font_title = h->font(2); g_ui_scale = h->ui_scale();
     g_font_skin = h->font(3); g_font_skin_big = h->font(4);
     trinity::g_state.menuOpen = true;
+    if (lang_apply_pending()) log("[lang] reloaded copy: texts switched; letters the running fonts lack need a game restart");
     panel_draw(vis);
 }
 
