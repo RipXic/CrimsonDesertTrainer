@@ -1247,6 +1247,7 @@ static bool panel_draw_skin(bool* visible) {
             for (auto& it : s.items) if (matches(it)) draw_item(it);
         }
         if (_stricmp(g_tabs[g_tab].name.c_str(), "Travel") == 0) draw_places_section();   // Crimson Bridge: places.cpp
+        if (_stricmp(g_tabs[g_tab].name.c_str(), "Appearance") == 0) draw_appearance_page();   // transmog.cpp: looks + dye
         if (g_tabs.empty()) ImGui::TextDisabled("%s", g_load_msg.c_str());
     } else if (g_tab == total - 5) draw_item_creator();
     else if (g_tab == total - 4) draw_skills_tab();
@@ -1357,6 +1358,7 @@ void panel_draw(bool* visible) {
             for (auto& it : s.items) if (matches(it)) draw_item(it);
         }
         if (_stricmp(g_tabs[g_tab].name.c_str(), "Travel") == 0) draw_places_section();   // Crimson Bridge: places.cpp
+        if (_stricmp(g_tabs[g_tab].name.c_str(), "Appearance") == 0) draw_appearance_page();   // transmog.cpp: looks + dye
     } else if (g_tab == total - 5) draw_item_creator();
     else if (g_tab == total - 4) draw_skills_tab();
     else if (g_tab == total - 3) draw_camp_tab();

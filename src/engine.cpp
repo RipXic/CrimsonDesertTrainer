@@ -4,12 +4,14 @@
 //   * module operations as named calls      ->  panel action {"kind":"native","fn":"world.set_time","args":{"hour":"{v}"}}
 //                                              dev link: ENGINE.CALL {fn, args} / ENGINE.STATE {field, value}
 #include "common.h"
+#include <climits>
 #include <fstream>
 #include <thread>
 #include <map>
 #include "trinity/core/state.h"
 #include "trinity/core/version_detect.h"
 #include "trinity/game/player.h"
+#include "trinity/game/native_character_identity.h"
 #include "trinity/game/offsets.h"
 #include "trinity/game/stat_view.h"
 #include "trinity/game/teleport.h"
@@ -26,11 +28,16 @@
 using namespace trinity;
 using namespace trinity::game;
 
+namespace trinity::hooks { extern std::atomic<int> g_forceRY; extern std::atomic<bool> g_forceAlways; }   // xinput_hook.cpp
 namespace wb {
 
 // ------------------------------------------------------------------ Crimson Bridge features read by the engine layer
 std::atomic<bool> g_autoParry{false}, g_autoEvade{false}, g_autoCounter{false}, g_glideFlight{false}, g_autoBlock{false};
 std::atomic<float> g_glideSpeed{2.0f}, g_glideLift{0.0f};
+std::atomic<bool> g_flightClassic{false};    // 2026-11-27: off = true / free flight open the game's own glide (cloak wings); on = the old floating pose
+std::atomic<float> g_flightSmooth{1.0f};
+extern std::atomic<bool> g_flightNoLean;   // flight_pose.cpp
+void flight_pose_init(); void flight_pose_off(); json flight_pose_call(const json& a);     // momentum: 0 = instant (old feel), 1 = normal, 2 = heavy
 std::atomic<bool> g_mountSpeedOn{false};                   // separate horse / mount speed (teleport.cpp hkLocoStep)
 std::atomic<float> g_mountSpeedMult{2.0f};
 std::atomic<bool> g_runSprintOnly{true};                  // super run only while sprinting (teleport.cpp hkLocoStep)
@@ -148,6 +155,7 @@ static void build_fields() {
     g_fields["tpLandGuardMs"] = { FT::AI, &g_tpLandGuardMs }; g_fields["tpLandHoldMs"] = { FT::AI, &g_tpLandHoldMs }; g_fields["tpLandPinMs"] = { FT::AI, &g_tpLandPinMs };
     g_fields["superRunLegacy"] = { FT::AB, &g_superRunLegacy };   // speed.cpp: old dt method (off = per-actor)
     g_fields["runSprintOnly"] = { FT::AB, &g_runSprintOnly }; g_fields["runSprintMin"] = { FT::AF, &g_runSprintMin }; g_fields["lastRunSpeed"] = { FT::AF, &g_lastRunSpeed };
+    g_fields["flightClassic"] = { FT::AB, &g_flightClassic }; g_fields["flightNoLean"] = { FT::AB, &g_flightNoLean }; g_fields["flightSmooth"] = { FT::AF, &g_flightSmooth };
     g_fields["glideSpeed"] = { FT::AF, &g_glideSpeed }; g_fields["glideLift"] = { FT::AF, &g_glideLift };
     g_fields["counterMeOnly"] = { FT::AB, &g_ctrMeOnly }; g_fields["counterFace"] = { FT::AB, &g_ctrFace }; g_fields["counterUnblock"] = { FT::AB, &g_ctrUnblock };
     g_fields["counterGapMs"] = { FT::AI, &g_ctrGapMs }; g_fields["counterCooldownMs"] = { FT::AI, &g_ctrCooldownMs };
@@ -281,9 +289,10 @@ static void build_calls() {
     }
     // transmog (transmog.cpp): our own look swap per worn slot + EXPERIMENTAL barber "Transmog" part
     for (const char* k : { "transmog.status", "transmog.slots", "transmog.list", "transmog.preview", "transmog.apply", "transmog.revert", "transmog.clear",
-                           "transmog.save", "transmog.load", "transmog.presets", "transmog.barber", "transmog.refresh_catalog", "transmog.hidden_unsafe", "transmog.refresh", "transmog.live_refresh", "transmog.wrapper_swap", "transmog.page", "barber.tabs" }) {
+                           "transmog.save", "transmog.load", "transmog.presets", "transmog.delete_preset", "transmog.barber", "transmog.refresh_catalog", "transmog.hidden_unsafe", "transmog.refresh", "transmog.live_refresh", "transmog.wrapper_swap", "transmog.page", "barber.tabs" }) {
         std::string name = k; def(k, "Transmog: status | slots | list {slot,q,max} | preview {slot, item|hidden|original, save} | apply | revert | clear {slot|all} | save/load {name} | presets | barber {on, autosave, icon_type} | refresh_catalog | refresh {slot|all} | live_refresh {on} | page {action open|close|status, camera bool, key vk} | barber.tabs (src/transmog.cpp)", [name](const json& a) { return transmog_call(name, a); });
     }
+    def("flight.pose", "Flight body lean: state | {on} | {test: degrees} (src/flight_pose.cpp)", [](const json& a) { return flight_pose_call(a); });
     // Open a game page by id (uipanel.cpp, test)
     for (const char* k : { "ui.open_panel", "ui.panel_status" }) {
         std::string name = k; def(k, "TEST open a game page by id the game's own way: ui.open_panel {name DyeView|BarberShopView, any:true allows other ids} (save backup first, game thread; Esc closes) | ui.panel_status", [name](const json& a) { return ui_panel_call(name, a); });
@@ -513,6 +522,7 @@ void engine_init() {
     knowledge_init();
     forge_init();
     custom_init();
+    flight_pose_init();   // flight body lean (flight_pose.cpp)
     transmog_init();   // own transmog: re-applies saved looks, barber tab if enabled (src/transmog.cpp)
     snap_aim_init();
     pets_init();       // Add pet: grant watch tick (src/pets.cpp)
@@ -548,6 +558,7 @@ void engine_all_off() {
     forge_all_off();
     custom_all_off();
     transmog_all_off();
+    flight_pose_off();
     counter_all_off();
     mounts_all_off();
     dispatch_all_off();
@@ -565,6 +576,7 @@ void engine_retire() {
     forge_all_off();
     custom_all_off();
     transmog_all_off();
+    flight_pose_off();
     counter_all_off();   // unblockable byte patch back to the original bytes
     dispatch_all_off();  // short missions: original _operationDay values back
     stealth_all_off();   // super invisibility: detection ranges back (features_all_off normally did it already)

@@ -58,7 +58,7 @@
  "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).": "In der Luft Caps Lock halten zum Steigen und Strg zum Sinken (RB / RT am Controller).",
  "Flight speed": "Fluggeschwindigkeit",
  "True flight (press F or LB + A in the air)": "Echter Flug (F oder LB + A in der Luft)",
- "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.": "Springe oder gleite, dann drücke F (Controller: LB halten, A drücken) zum Fliegen. Schwebe auf der Stelle; Caps Lock / Strg (oder RB / RT) steigen und tauchen; WASD / linker Stick lenken; Fluggeschwindigkeit bestimmt das Tempo. Drücke erneut F oder Leertaste (X am Controller) zum Fallenlassen. Einschalten deaktiviert Freien Flug und Gleitflug.",
+ "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.": "Spring, dann drücke F (Controller: LB halten, A drücken), um zu fliegen - am Boden passiert nichts. Du fliegst in der spieleigenen Gleitpose; Feststelltaste / Strg (oder RB / RT) steigen und sinken; WASD / linker Stick lenken; Shift fliegt schneller; Fluggeschwindigkeit bestimmt das Tempo. F erneut oder Leertaste (X am Controller) zum Fallenlassen; die Landung beendet den Flug. Einschalten schaltet Freies Fliegen und Gleitflug aus.",
  "Glide flight": "Gleitflug",
  "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.": "Unbegrenztes Gleiten, das sich wie Fliegen steuert: schau, wohin du willst. Sprung halten zum Steigen, Ducken zum Tauchen.",
  "How fast glide flight moves (1 = normal glide speed).": "Wie schnell der Gleitflug ist (1 = normales Gleittempo).",
@@ -93,7 +93,7 @@
  "One-hit kill": "Ein-Treffer-Kill",
  "Your hits kill normal enemies and bosses in one strike.": "Deine Treffer töten normale Gegner und Bosse mit einem Schlag.",
  "Damage dealt": "Verursachter Schaden",
- "Multiplier on the damage you deal (1.0 = normal).": "Multiplikator für deinen verursachten Schaden (1.0 = normal).",
+ "Multiplier on the damage you deal (0 = none, 1.0 = normal).": "Multiplikator für deinen verursachten Schaden (0 = keiner, 1.0 = normal).",
  "Damage taken": "Erlittener Schaden",
  "Multiplier on the damage you take (0 = none, 1.0 = normal).": "Multiplikator für deinen erlittenen Schaden (0 = keiner, 1.0 = normal).",
  "Easy perfect parry": "Leichte perfekte Parade",
@@ -732,5 +732,9 @@
  "Everyone you've met is already at max trust": "Alle, die du kennst, haben bereits max. Vertrauen",
  "Run": "Ausführen",
  "Hotkey:": "Hotkey:",
- "Settings": "Einstellungen"
+ "Settings": "Einstellungen",
+ "Classic flight pose (no glide)": "Klassische Flugpose (ohne Gleiten)",
+ "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "Echtes Fliegen und Freies Fliegen öffnen in der Luft das spieleigene Gleiten (Umhang wie Flügel ausgebreitet), damit du fliegst statt in der Fallpose zu schweben. Schalte dies ein für die alte Schwebepose (auch wenn dein Spiel das Gleiten noch nicht hat).",
+ "Flight momentum": "Flugschwung",
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "Wie stark Tempo aufgebaut wird und nachwirkt (0 = sofortiges Starten und Stoppen wie früher, 1 = normal, 2-3 = schwer). Shift fliegt schneller."
 }

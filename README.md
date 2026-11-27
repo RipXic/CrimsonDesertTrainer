@@ -4,7 +4,7 @@
 [![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-Crimson%20Desert%20Trainer-DA8E35)](https://www.nexusmods.com/crimsondesert/mods/4558)
 [![Latest release](https://img.shields.io/github/v/release/RipXic/CrimsonDesertTrainer?label=latest)](https://github.com/RipXic/CrimsonDesertTrainer/releases/latest)
 
-Source code of **Crimson Desert Trainer 1.0.1 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.06.00 /
+Source code of **Crimson Desert Trainer 1.0.2 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.06.00 /
 build 1.0.0.3840). This is exactly the code of the release on Nexus Mods: `xinput1_4.dll` (the loader) and `native.dll`
 (the trainer).
 
@@ -23,10 +23,11 @@ Pick the **Mod Updates** role there to get a ping for every new version.
 
 | Version | Game version | Release | SHA-256 of the zip |
 |---|---|---|---|
-| **1.0.1 beta** (latest) | 2.06.00 (1.0.0.3840) | [v1.0.1](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.1) | `70a18357e8f2616bc1b91294eb70ad4bd541501cd58db5b0f88effb0da9d982a` |
+| **1.0.2 beta** (latest) | 2.06.00 (1.0.0.3840) | [v1.0.2](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.2) | `8bfe70a2eef6f93f2319be90456c75d05b8d6515dc5467e16a24d793fc59f0ba` |
+| 1.0.1 beta | 2.06.00 (1.0.0.3840) | [v1.0.1](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.1) | `70a18357e8f2616bc1b91294eb70ad4bd541501cd58db5b0f88effb0da9d982a` |
 | 1.0.0 beta | 2.06.00 (1.0.0.3840) | [v1.0.0](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.0) | `c9eb7eccb1701e204e175d6a68afecc65bd0bd6cf776a4e6289e6a5e31a84190` |
 
-Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.1.zip` in PowerShell.
+Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.2.zip` in PowerShell.
 
 ## Features
 | Page | What it does |
@@ -67,10 +68,10 @@ Requirements: Windows 10/11 x64, Visual Studio 2022 or newer with **Desktop deve
 
 ```
 build.bat
-python package.py 1.0.1
+python package.py 1.0.2
 ```
 `build.bat` builds `bin\native.dll` and `bin\xinput1_4.dll`. `package.py` puts them with `data\` (the panel layout, signatures,
-skin) into `release\package\` and zips it as `release\CrimsonDesertTrainer_1.0.1.zip` - the same layout as the download.
+skin) into `release\package\` and zips it as `release\CrimsonDesertTrainer_1.0.2.zip` - the same layout as the download.
 
 ## Credits
 - **[Trinity](https://github.com/XeTrinityz/Trinity)** by XeTrinityz (MIT), with the vTweak work of

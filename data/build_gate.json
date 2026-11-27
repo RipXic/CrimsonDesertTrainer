@@ -1005,7 +1005,14 @@
     "pets.cfg_server": "0x73F10F0",
     "pets.drop_default": "0x2FE9C40",
     "pets.fire": "0x2FE5C90",
-    "pets.srv2": "0x2D8FDB0"
+    "pets.srv2": "0x2D8FDB0",
+    "tm.populate": "0xB16990",
+    "tm.unpopulate": "0xB16D30",
+    "tm.swap_init": "0x275BCF0",
+    "tm.swap_dtor": "0x275D510",
+    "tm.part_desc_build": "0xB1BDE0",
+    "tm.part_apply": "0xB06FA0",
+    "fp.xform_flatten": "0x7EB5D0"
    }
   }
  },

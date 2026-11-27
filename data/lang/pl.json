@@ -58,7 +58,7 @@
  "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).": "W powietrzu przytrzymaj Caps Lock, aby się wznosić, i Ctrl, aby opadać (RB / RT na padzie).",
  "Flight speed": "Prędkość lotu",
  "True flight (press F or LB + A in the air)": "Prawdziwy lot (F lub LB + A w powietrzu)",
- "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.": "Skocz lub szybuj, a potem naciśnij F (pad: przytrzymaj LB, naciśnij A), aby lecieć. Zawis w miejscu; Caps Lock / Ctrl (lub RB / RT) wznoszenie i nurkowanie; WASD / lewa gałka sterowanie; tempo ustawia Prędkość lotu. Naciśnij ponownie F lub spację (X na padzie), aby spaść. Włączenie wyłącza swobodny lot i lot szybowcowy.",
+ "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.": "Skocz, potem naciśnij F (pad: przytrzymaj LB, naciśnij A), aby latać - na ziemi nic się nie dzieje. Latasz w pozie szybowania z gry; Caps Lock / Ctrl (lub RB / RT) wznoszą i obniżają; WASD / lewa gałka sterują; Shift leci szybciej; Prędkość lotu ustala tempo. Naciśnij F ponownie lub Spację (X na padzie), aby spaść; lądowanie kończy lot. Włączenie wyłącza Swobodny lot i Lot szybowcowy.",
  "Glide flight": "Lot szybowcowy",
  "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.": "Nieograniczone szybowanie sterowane jak lot: patrz, dokąd chcesz lecieć. Przytrzymaj skok, aby się wznosić, kucnięcie, aby nurkować.",
  "How fast glide flight moves (1 = normal glide speed).": "Prędkość lotu szybowcowego (1 = normalna prędkość szybowania).",
@@ -93,7 +93,7 @@
  "One-hit kill": "Zabójstwo jednym ciosem",
  "Your hits kill normal enemies and bosses in one strike.": "Twoje ciosy zabijają zwykłych wrogów i bossów jednym uderzeniem.",
  "Damage dealt": "Zadawane obrażenia",
- "Multiplier on the damage you deal (1.0 = normal).": "Mnożnik zadawanych obrażeń (1.0 = normalnie).",
+ "Multiplier on the damage you deal (0 = none, 1.0 = normal).": "Mnożnik zadawanych obrażeń (0 = brak, 1.0 = normalnie).",
  "Damage taken": "Otrzymywane obrażenia",
  "Multiplier on the damage you take (0 = none, 1.0 = normal).": "Mnożnik otrzymywanych obrażeń (0 = brak, 1.0 = normalnie).",
  "Easy perfect parry": "Łatwe idealne parowanie",
@@ -732,5 +732,9 @@
  "Everyone you've met is already at max trust": "Wszyscy poznani mają już maksymalne zaufanie",
  "Run": "Uruchom",
  "Hotkey:": "Skrót:",
- "Settings": "Ustawienia"
+ "Settings": "Ustawienia",
+ "Classic flight pose (no glide)": "Klasyczna poza lotu (bez szybowania)",
+ "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "Prawdziwy lot i Swobodny lot otwierają w powietrzu szybowanie z gry (płaszcz rozłożony jak skrzydła), więc latasz zamiast unosić się w pozie spadania. Włącz to, aby mieć starą pozę unoszenia (także gdy twoja gra nie ma jeszcze szybowania).",
+ "Flight momentum": "Pęd lotu",
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "Jak bardzo prędkość narasta i się utrzymuje (0 = natychmiastowe ruszanie i zatrzymanie jak dawniej, 1 = normalnie, 2-3 = ciężko). Shift leci szybciej."
 }

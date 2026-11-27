@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.2 beta - 2026-11-27
+Game version 2.06.00 (build 1.0.0.3840).
+
+### New
+- True flight reworked: you fly in the game's own glide pose (the cloak opens like wings) instead of floating in the
+  falling pose. Speed builds up and carries on, the hover drifts gently, Shift flies faster, and when the glide closes
+  (for example after touching a cliff) it opens again by itself.
+- With a controller, the body leans into a head-first dive as you fly faster (the game's own skydive pose).
+- Settings for it on the Movement page: "Classic flight pose (no glide)" brings the old floating pose back, and
+  "Flight momentum" sets how heavy the flight feels (0 = instant like before).
+- Damage dealt can now be set to 0 (no damage) - for practising combat. Requested on Nexus.
+
+### Fixed
+- True flight no longer starts on the ground. F / LB + A only start it in the air or together with a jump; walking and
+  running stay normal, and landing ends the flight.
+- Game 2.06: the trainer could not tell which character you play, so some equipment features found nothing. Fixed.
+
 ## 1.0.1 beta - 2026-11-27
 Game version 2.06.00 (build 1.0.0.3840).
 

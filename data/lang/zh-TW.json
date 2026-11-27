@@ -58,7 +58,7 @@
  "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).": "在空中時，按住 Caps Lock 上升，Ctrl 下降（手把為 RB / RT）。",
  "Flight speed": "飛行速度",
  "True flight (press F or LB + A in the air)": "真・飛行（空中按 F 或 LB + A）",
- "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.": "跳起或滑翔，然後按 F（手把：按住 LB，按 A）起飛。原地懸停；Caps Lock / Ctrl（或 RB / RT）爬升和俯衝；WASD / 左搖桿轉向；飛行速度決定快慢。再按 F 或 Space（手把 X）落下。開啟此項會關閉自由飛行和滑翔飛行。",
+ "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.": "先跳起，再按 F（手把：按住 LB 再按 A）飛行——在地面上不會觸發。以遊戲本身的滑翔姿勢飛行；Caps Lock / Ctrl（或 RB / RT）上升與下降；WASD / 左搖桿控制方向；Shift 加速；飛行速度決定快慢。再按 F 或空白鍵（手把 X）下落；著陸即結束飛行。開啟後會關閉自由飛行與滑翔飛行。",
  "Glide flight": "滑翔飛行",
  "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.": "無限滑翔，操控如同飛行：看向你想去的方向。按住跳躍爬升，蹲下俯衝。",
  "How fast glide flight moves (1 = normal glide speed).": "滑翔飛行的速度（1 = 正常滑翔速度）。",
@@ -93,7 +93,7 @@
  "One-hit kill": "一擊必殺",
  "Your hits kill normal enemies and bosses in one strike.": "你的攻擊一擊擊殺一般敵人和 Boss。",
  "Damage dealt": "造成傷害",
- "Multiplier on the damage you deal (1.0 = normal).": "你造成傷害的倍率（1.0 = 正常）。",
+ "Multiplier on the damage you deal (0 = none, 1.0 = normal).": "你造成傷害的倍率（0 = 無，1.0 = 正常）。",
  "Damage taken": "受到傷害",
  "Multiplier on the damage you take (0 = none, 1.0 = normal).": "你受到傷害的倍率（0 = 無，1.0 = 正常）。",
  "Easy perfect parry": "輕鬆完美格擋",
@@ -732,5 +732,9 @@
  "Everyone you've met is already at max trust": "所有結識的人信任已達最大",
  "Run": "執行",
  "Hotkey:": "快速鍵：",
- "Settings": "設定"
+ "Settings": "設定",
+ "Classic flight pose (no glide)": "經典飛行姿勢（無滑翔）",
+ "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "真・飛行與自由飛行在空中會打開遊戲本身的滑翔（披風像翅膀一樣展開），讓你真正飛行，而不是以下落姿勢漂浮。開啟此項可恢復舊的漂浮姿勢（遊戲中尚未取得滑翔時也可使用）。",
+ "Flight momentum": "飛行慣性",
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "速度累積與延續的程度（0 = 像以前一樣立即啟動與停止，1 = 正常，2-3 = 沉重）。按 Shift 飛得更快。"
 }

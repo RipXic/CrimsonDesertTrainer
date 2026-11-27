@@ -58,7 +58,7 @@
  "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).": "공중에서 Caps Lock을 누르고 있으면 상승, Ctrl은 하강 (컨트롤러는 RB / RT).",
  "Flight speed": "비행 속도",
  "True flight (press F or LB + A in the air)": "진짜 비행 (공중에서 F 또는 LB + A)",
- "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.": "점프하거나 활공한 뒤 F (컨트롤러: LB를 누른 채 A)를 눌러 비행합니다. 제자리 호버링; Caps Lock / Ctrl (또는 RB / RT)로 상승·급강하; WASD / 왼쪽 스틱으로 방향 조절; 속도는 비행 속도로 설정. F를 다시 누르거나 Space (컨트롤러 X)로 떨어집니다. 켜면 자유 비행과 활공 비행이 꺼집니다.",
+ "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.": "점프한 뒤 F(컨트롤러: LB를 누른 채 A)를 눌러 비행 - 지상에서는 아무 일도 없습니다. 게임 자체의 활공 자세로 비행합니다. Caps Lock / Ctrl(또는 RB / RT)로 상승·하강, WASD / 왼쪽 스틱으로 조종, Shift로 더 빠르게, 비행 속도로 속도를 조절합니다. F를 다시 누르거나 스페이스(컨트롤러 X)로 떨어지고, 착지하면 비행이 끝납니다. 켜면 자유 비행과 활공 비행이 꺼집니다.",
  "Glide flight": "활공 비행",
  "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.": "비행처럼 조종되는 무제한 활공: 가고 싶은 곳을 바라보세요. 점프를 누르고 있으면 상승, 웅크리기로 급강하.",
  "How fast glide flight moves (1 = normal glide speed).": "활공 비행 속도 (1 = 기본 활공 속도).",
@@ -93,7 +93,7 @@
  "One-hit kill": "일격 필살",
  "Your hits kill normal enemies and bosses in one strike.": "일반 적과 보스를 한 번에 처치합니다.",
  "Damage dealt": "가하는 피해",
- "Multiplier on the damage you deal (1.0 = normal).": "가하는 피해 배율 (1.0 = 기본).",
+ "Multiplier on the damage you deal (0 = none, 1.0 = normal).": "가하는 피해 배율 (0 = 없음, 1.0 = 기본).",
  "Damage taken": "받는 피해",
  "Multiplier on the damage you take (0 = none, 1.0 = normal).": "받는 피해 배율 (0 = 없음, 1.0 = 기본).",
  "Easy perfect parry": "쉬운 완벽 패리",
@@ -732,5 +732,9 @@
  "Everyone you've met is already at max trust": "만난 모든 대상이 이미 최대 신뢰도입니다",
  "Run": "실행",
  "Hotkey:": "단축키:",
- "Settings": "설정"
+ "Settings": "설정",
+ "Classic flight pose (no glide)": "클래식 비행 자세(활공 없음)",
+ "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "진짜 비행과 자유 비행은 공중에서 게임 자체의 활공(망토를 날개처럼 펼침)을 열어, 낙하 자세로 떠 있지 않고 날아갑니다. 예전의 떠 있는 자세를 원하면(아직 활공이 없는 경우에도) 켜세요.",
+ "Flight momentum": "비행 관성",
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "속도가 얼마나 쌓이고 이어지는지(0 = 예전처럼 즉시 출발·정지, 1 = 보통, 2-3 = 무거움). Shift로 더 빠르게 납니다."
 }

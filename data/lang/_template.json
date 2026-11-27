@@ -57,7 +57,7 @@
  "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).": "",
  "Flight speed": "",
  "True flight (press F or LB + A in the air)": "",
- "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.": "",
+ "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.": "",
  "Glide flight": "",
  "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.": "",
  "How fast glide flight moves (1 = normal glide speed).": "",
@@ -92,7 +92,7 @@
  "One-hit kill": "",
  "Your hits kill normal enemies and bosses in one strike.": "",
  "Damage dealt": "",
- "Multiplier on the damage you deal (1.0 = normal).": "",
+ "Multiplier on the damage you deal (0 = none, 1.0 = normal).": "",
  "Damage taken": "",
  "Multiplier on the damage you take (0 = none, 1.0 = normal).": "",
  "Easy perfect parry": "",
@@ -731,5 +731,9 @@
  "Everyone you've met is already at max trust": "",
  "Run": "",
  "Hotkey:": "",
- "Settings": ""
+ "Settings": "",
+ "Classic flight pose (no glide)": "",
+ "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "",
+ "Flight momentum": "",
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": ""
 }

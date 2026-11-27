@@ -35,6 +35,7 @@
 #include "MinHook.h"
 #include "imgui.h"
 #include "ui_kit.h"
+#include "trinity/game/dye.h"
 #include <map>
 #include <set>
 #include <mutex>
@@ -75,7 +76,7 @@ const SlotDef kSlots[] = { {"Helm", 4}, {"Chest", 5}, {"Cloak", 83}, {"Gloves", 
 constexpr int kNumSlots = 5;
 
 // 3527 addresses (rva) + the first 16 code bytes read from the running 3527 exe (2026-11-04, read-only)
-struct Fn { const char* id; uintptr_t rva3527; const char* sig; };
+struct Fn { const char* id; uintptr_t rva3527; const char* sig; uintptr_t rva3840 = 0; };
 const Fn kFns[] = {
     { "tm.builder",   0x1138C50, "40555356574154415541564157488dac" },   // barber parts builder (hook, post)
     { "tm.resolver",  0x3DE9F0,  "4c8bdc49895b0849896b185657415648" },   // LocalStringInfo row by id (hook)
@@ -286,10 +287,12 @@ int slot_index(uint16_t equip) { for (int i = 0; i < kNumSlots; ++i) if (kSlots[
 // Populating an item that is already in the cache is a no-op in the game code (it jumps over the rebuild), so the
 // unpopulate first is what makes the rebuild happen. Both are client-visual only (no request, no item move).
 const Fn kLiveFns[] = {
-    { "tm.populate",   0xA98E10,  "48895c24084c89442418555657415441" },
-    { "tm.unpopulate", 0xA991B0,  "48895c240848896c2418565741564881" },
-    { "tm.swap_init",  0x25FDEE0, "48894c2408534883ec20488bd948c701" },
-    { "tm.swap_dtor",  0x25FF570, "e9db41210bf61a0f8137bb1fffe90d6b" },
+    // 3840 (2026-11-27, analysis	m3840): unpopulate 0xB16D30 = populate 0xB16990 + 0x3A0 (as on 3527), both call the slot
+    // rebuild 0xB17B20; unpopulate calls swap_init 0x275BCF0 and the swap dtor thunk 0x275D510 (E9, as on 3527).
+    { "tm.populate",   0xA98E10,  "48895c24084c89442418555657415441", 0xB16990 },
+    { "tm.unpopulate", 0xA991B0,  "48895c240848896c2418565741564881", 0xB16D30 },
+    { "tm.swap_init",  0x25FDEE0, "48894c2408534883ec20488bd948c701", 0x275BCF0 },
+    { "tm.swap_dtor",  0x25FF570, "e9db41210bf61a0f8137bb1fffe90d6b", 0x275D510 },
 };
 constexpr int kNumLiveFns = 4;
 using PopulateFn   = int64_t(__fastcall*)(int64_t, uint16_t*, int64_t);
@@ -329,7 +332,7 @@ bool live_resolve() {
     if (g_liveState) return g_liveState > 0;
     const uintptr_t base = game_base();
     for (int i = 0; i < kNumLiveFns; ++i) {
-        const uintptr_t r = build_rva(kLiveFns[i].id, { {3527, kLiveFns[i].rva3527} });
+        const uintptr_t r = build_rva(kLiveFns[i].id, { {3527, kLiveFns[i].rva3527}, {3840, kLiveFns[i].rva3840} });
         if (!r) { g_liveErr = std::string("address not known on this game version: ") + kLiveFns[i].id; g_liveState = -1; return false; }
         if (!fn_sig_ok(base + r, kLiveFns[i].id, kLiveFns[i].sig)) { g_liveErr = std::string("code differs at ") + kLiveFns[i].id; g_liveState = -1; return false; }
         g_lfn[i] = base + r;
@@ -659,21 +662,31 @@ void pdb_diag(uint16_t tag, bool unpop, int tn, uintptr_t c0, uint32_t before, u
 bool pws_resolve() {
     if (g_pwsState) return g_pwsState > 0;
     const uintptr_t base = game_base();
-    const uintptr_t r = build_rva("tm.part_desc_build", { {3527, 0xA9DFD0} });
-    const uintptr_t g = build_rva("tm.sinfo_get", { {3527, 0x3DDDE0} });
+    // 3840: build 0xB1BDE0 (only other prefix hit is far away), apply 0xB06FA0 (called from 0xB06EDB = the 0xA89E80 copy);
+    // the model name table is the lazy StringInfo table (tables.cpp compat holder: +8 count, +0x58 rows).
+    const uintptr_t r = build_rva("tm.part_desc_build", { {3527, 0xA9DFD0}, {3840, 0xB1BDE0} });
+    const uintptr_t g = tbl_lazy() ? 1 : build_rva("tm.sinfo_get", { {3527, 0x3DDDE0} });
     if (!r || !g) { g_pwsErr = "address not known on this game version"; g_pwsState = -1; return false; }
     if (leftover_hook(base + r, "488bc44c894820664489401848895010")) { g_pwsErr = std::string(kLeftover) + " (part descriptor build)"; g_pwsState = -1; return false; }
     if (!code_is(base + r, "488bc44c894820664489401848895010")) { g_pwsErr = "code differs at the part descriptor build"; g_pwsState = -1; return false; }
-    const uintptr_t ap = build_rva("tm.part_apply", { {3527, 0xA8A0A0} });
+    const uintptr_t ap = build_rva("tm.part_apply", { {3527, 0xA8A0A0}, {3840, 0xB06FA0} });
     if (!ap) { g_pwsErr = "part apply address not known on this game version"; g_pwsState = -1; return false; }
     if (leftover_hook(base + ap, "488954241048894c2408555356574154")) { g_pwsErr = std::string(kLeftover) + " (part apply)"; g_pwsState = -1; return false; }
     if (!code_is(base + ap, "488954241048894c2408555356574154")) { g_pwsErr = "code differs at the part apply"; g_pwsState = -1; return false; }
     g_applyFn = base + ap;
     uint8_t op[3]{}; int32_t rel = 0;
-    if (!safe_read(base + r + 0xF8, op, 3) || op[0] != 0x48 || op[1] != 0x8D || op[2] != 0x0D || !read_as(base + r + 0xFB, rel)) { g_pwsErr = "empty-wrapper reference not found"; g_pwsState = -1; return false; }
-    g_wrapEmpty = base + r + 0xF8 + 7 + (intptr_t)rel;
-    if (!safe_read(base + g + 0x15, op, 3) || op[0] != 0x48 || op[1] != 0x8B || op[2] != 0x1D || !read_as(base + g + 0x18, rel)) { g_pwsErr = "model name table reference not found"; g_pwsState = -1; return false; }
-    g_sinfoGlobal = base + g + 0x15 + 7 + (intptr_t)rel;
+    // the first `lea rcx,[rip+x]` after the part loop setup: +0xF8 on 3527, +0x109 on 3840 (descriptor +0 = empty wrapper)
+    g_wrapEmpty = 0;
+    for (uintptr_t o = 0xE0; o < 0x140 && !g_wrapEmpty; ++o)
+        if (safe_read(base + r + o, op, 3) && op[0] == 0x48 && op[1] == 0x8D && op[2] == 0x0D && read_as(base + r + o + 3, rel)) g_wrapEmpty = base + r + o + 7 + (intptr_t)rel;
+    if (!g_wrapEmpty) { g_pwsErr = "empty-wrapper reference not found"; g_pwsState = -1; return false; }
+    if (tbl_lazy()) {
+        g_sinfoGlobal = tbl_compat_global("stringinfo");
+        if (!g_sinfoGlobal) { g_pwsErr = "model name table not found"; g_pwsState = -1; return false; }
+    } else {
+        if (!safe_read(base + g + 0x15, op, 3) || op[0] != 0x48 || op[1] != 0x8B || op[2] != 0x1D || !read_as(base + g + 0x18, rel)) { g_pwsErr = "model name table reference not found"; g_pwsState = -1; return false; }
+        g_sinfoGlobal = base + g + 0x15 + 7 + (intptr_t)rel;
+    }
     g_pdbFn = base + r; g_pwsState = 1;
     log("[transmog] wrapper swap resolved: build %s, apply %s, names %s, empty %s", hexstr(g_pdbFn).c_str(), hexstr(g_applyFn).c_str(), hexstr(g_sinfoGlobal).c_str(), hexstr(g_wrapEmpty).c_str());
     return true;
@@ -836,7 +849,7 @@ bool look_wrappers(uint16_t d, TagW& out, std::string& why) {
         uint16_t id = 0; uintptr_t se = 0, w = 0;
         if (!read_as(mp + 2ull * j, id) || id >= cnt) continue;
         if (!read_as(arr + 8ull * id, se) || se < kMinPtr) { why = "model not loaded yet"; continue; }
-        if (!read_as(se + 0x10, w) || !wrapper_ok(w)) { why = "model not loaded yet"; continue; }
+        if (!read_as(se + heal_fo("StringInfo", 0x10), w) || !wrapper_ok(w)) { why = "model not loaded yet"; continue; }
         out.w[out.n++] = w;
     }
     if (!out.n) { if (why.empty()) why = "no usable model"; return false; }
@@ -1017,6 +1030,7 @@ void refresh_worn() {
     if (!w.empty() || GetTickCount64() - g_wornAt > 5000) { g_worn = w; g_wornAt = GetTickCount64(); }
 }
 const Worn* worn_for(uint16_t equip) { for (auto& w : g_worn) if (w.equip == equip) return &w; return nullptr; }
+int active_char_tm() { int ch = -1; __try { ch = trinity::game::Player::GetActiveCharacterIdx(); } __except (EXCEPTION_EXECUTE_HANDLER) { ch = -1; } return ch; }
 void update_need_ids() {   // caller holds g_m (all callers do: list / page / apply)
     const ULONGLONG now = GetTickCount64(); if (now - g_needAt < 1500 && g_needAt) return; g_needAt = now;
     std::vector<uint16_t> P; bool first = true;
@@ -1029,6 +1043,16 @@ void update_need_ids() {   // caller holds g_m (all callers do: list / page / ap
     }
     std::vector<uint16_t> need;
     if (g_idTotal > 0) for (uint16_t x : P) { auto f = g_idFreq.find(x); if (f == g_idFreq.end() || f->second * 2 < g_idTotal) need.push_back(x); }
+    // 2026-11-27 (3840 live, analysis via transmog.list ids): Kliff's own model id pair is 0xE + 0x27 - every look that builds
+    // on him lists both. Gear like the Frostcursed set also lists 0x200A (an NPC body), and ~130 looks list ONLY 0x200A:
+    // they passed the old "any shared id" rule and fell back to the casual outfit on Kliff. While playing Kliff, keep only
+    // his pair when the worn gear has it.
+    {
+        if (active_char_tm() == 0) {
+            std::vector<uint16_t> k; for (uint16_t x : need) if (x == 0xE || x == 0x27) k.push_back(x);
+            if (!k.empty()) need = k;
+        }
+    }
     if (need != g_needIds) { g_needIds = need; std::string s; for (auto x : need) { char b[12]; snprintf(b, sizeof b, " 0x%X", x); s += b; } log("[transmog] look filter: player model ids%s", s.empty() ? " (none - no filter)" : s.c_str()); }
 }
 void build_catalog() {
@@ -1321,7 +1345,7 @@ void refresh_all_worn() {   // after load / revert / clear all / startup: rebuil
 json worn_json() {
     json a = json::array();
     for (auto& w : g_worn) {
-        json j = { {"slot", slot_name(w.equip)}, {"equip_type", w.equip}, {"type", w.type}, {"key", w.key}, {"name", w.name}, {"icon", w.icon} };
+        json j = { {"slot", slot_name(w.equip)}, {"equip_type", w.equip}, {"type", w.type}, {"tag", w.tag}, {"key", w.key}, {"name", w.name}, {"icon", w.icon} };
         auto it = g_live.find(w.key); if (it != g_live.end()) j["look"] = { {"mode", it->second.mode}, {"donor", it->second.donor}, {"donor_name", it->second.mode == "item" ? item_name(type_of_key(it->second.donor)) : ""} };
         auto is = g_saved.find(w.key); j["saved"] = is != g_saved.end();
         a.push_back(j);
@@ -1347,6 +1371,7 @@ json transmog_call(const std::string& fn, const json& a) {
     return r;
 }
 json transmog_page_call(const json& a);
+uintptr_t transmog_player_client_comp() { std::lock_guard<std::recursive_mutex> lk(g_m); return player_comp(); }   // flight_pose.cpp
 json transmog_call_impl(const std::string& fn, const json& a) {
     if (fn == "transmog.page") return transmog_page_call(a);
     if (fn == "transmog.slots" || fn == "transmog.status") refresh_worn();
@@ -1379,7 +1404,9 @@ json transmog_call_impl(const std::string& fn, const json& a) {
             if (out.size() >= mx) break;
             if (!body_fits(c, a.value("all_bodies", false))) continue;
             if (!q.empty()) { std::string t = c.name + " " + c.key; for (auto& ch : t) ch = (char)tolower((unsigned char)ch); if (t.find(q) == std::string::npos) continue; }
-            out.push_back({ {"type", c.type}, {"key", c.key}, {"name", c.name}, {"icon", c.icon}, {"body", std::string(1, c.body)} });
+            json jo = { {"type", c.type}, {"key", c.key}, {"name", c.name}, {"icon", c.icon}, {"body", std::string(1, c.body)} };
+            if (a.value("ids", false)) { json ii = json::array(); for (auto x : c.ids) ii.push_back(x); jo["ids"] = ii; }
+            out.push_back(jo);
         }
         return ok({ {"slot", kSlots[s].name}, {"count", it == g_cat.end() ? 0 : (int)it->second.size()}, {"looks", out} });
     }
@@ -1443,6 +1470,8 @@ json transmog_call_impl(const std::string& fn, const json& a) {
         auto want = looks_from(g_presets[n]); std::string e; sync_rows(want, e); g_live = want; g_saved = want; save_cfg(); refresh_all_worn();
         return e.empty() ? ok(looks_json(g_live), "preset loaded - re-equip to see it") : fail("PARTIAL", e); }
     if (fn == "transmog.presets") return ok(g_presets);
+    if (fn == "transmog.delete_preset") { const std::string n = a.value("name", std::string()); if (!g_presets.contains(n)) return fail("NOT_FOUND", "no such outfit");
+        g_presets.erase(n); save_cfg(); return ok({ {"presets", g_presets} }, "outfit deleted"); }
     if (fn == "transmog.barber") {      // {on, autosave, icon_type 1|2}
         if (a.contains("autosave")) g_bAuto = a.value("autosave", true);
         if (a.contains("icon_type")) g_iconType = (int)a.value("icon_type", 2);
@@ -1533,6 +1562,7 @@ void transmog_game_tick() {   // game thread (nexus_tick inside hkMoveUpdate): l
 }
 
 void transmog_init() {
+    return;   // 1.0.2: Appearance / transmog is hidden in the public build - no worker, no look-swap hooks
     if (g_started.exchange(true)) return;
     { std::lock_guard<std::recursive_mutex> lk(g_m); load_cfg(); }
     std::thread([] {
@@ -2566,6 +2596,146 @@ void draw_transmog() {
     }
     ImGui::EndChild();
     if (ghost(tr("Clear all looks"))) msg = transmog_call("transmog.clear", { {"all", true} }).value("message", std::string());
+}
+
+// ------------------------------------------------------------------ APPEARANCE PAGE (2026-11-27)
+// RipXic: one plain page inside the trainer (like the Dragon's Dogma 2 transmog window) instead of the game-style F9 page.
+// Left: the five armor slots with what you wear and the look on it. Right: LOOK (search + icon grid, own look, hide) and
+// COLOR (the dye editor for that worn piece, dye_tab.cpp). Bottom: outfits (save / wear / delete all five looks at once).
+// Everything goes through transmog_call (the same doorway the AI uses) and the Dye module.
+bool draw_dye_for_tag(uint16_t tag);   // dye_tab.cpp
+static void appearance_outfits(json& presets, std::string& msg, ULONGLONG& t0) {
+    using namespace ui;
+    static char outfit[48] = "My outfit";
+    ImGui::Spacing();
+    label(tr("Outfits - save all five looks and wear them again later"));
+    ImGui::SetNextItemWidth(S(200)); ImGui::InputText("##apout", outfit, sizeof outfit); ImGui::SameLine();
+    if (primary(tr("Save outfit"), S(140))) { msg = transmog_call("transmog.save", { {"name", std::string(outfit)} }).value("message", std::string()); t0 = 0; }
+    ImGui::SameLine();
+    if (ghost(tr("All slots to own look"), S(190))) msg = transmog_call("transmog.clear", { {"all", true} }).value("message", std::string());
+    if (!presets.is_object()) return;
+    std::string del;
+    for (auto it = presets.begin(); it != presets.end(); ++it) {
+        ImGui::PushID(it.key().c_str());
+        ImGui::BulletText("%s", it.key().c_str()); ImGui::SameLine();
+        if (ImGui::SmallButton(tr("Wear"))) msg = transmog_call("transmog.load", { {"name", it.key()} }).value("message", std::string());
+        ImGui::SameLine();
+        if (ImGui::SmallButton(tr("Delete"))) del = it.key();
+        ImGui::PopID();
+    }
+    if (!del.empty()) { msg = transmog_call("transmog.delete_preset", { {"name", del} }).value("message", std::string()); t0 = 0; }
+}
+
+void draw_appearance_page() {
+    using namespace ui;
+    static ULONGLONG t0 = 0, tl = 0; static json st, presets = json::object();
+    static int sel = 1, mode = 0, lastSel = -1; static char q[64] = ""; static bool allBodies = false, lastAll = false;
+    static json looks = json::array(); static std::string lastq = "~", msg;
+    static std::map<std::string, std::string> iconOf;   // look key -> icon (for the slot list)
+    const ULONGLONG now = GetTickCount64();
+    if (now - t0 > 700) {
+        t0 = now; st = transmog_call("transmog.status", json::object()).value("data", json::object());
+        presets = transmog_call("transmog.presets", json::object()).value("data", json::object());
+    }
+    const json live = st.value("live_refresh", json::object()), pws = st.value("wrapper_swap", json::object()), vis = st.value("hidden_parts", json::object());
+    const bool liveOk = live.value("ready", false), hideOk = vis.value("state", 0) > 0, catOk = st.value("catalog_ready", false);
+
+    // status
+    pill(liveOk ? tr("Looks change at once") : tr("Looks show after a re-equip"), liveOk ? kGreen : kAmber); ImGui::SameLine(0, S(6));
+    pill(catOk ? tr("Look list ready") : tr("Reading the item table"), catOk ? kBlue : kAmber); ImGui::SameLine(0, S(6));
+    pill(trinity::game::Dye::Ready() ? tr("Dye ready") : tr("Dye waiting"), trinity::game::Dye::Ready() ? kGreen : kAmber);
+    if (!liveOk && !live.value("error", std::string()).empty()) ImGui::TextColored(rgbv(0xE0A040), "%s", tr_msg(live.value("error", std::string())).c_str());
+    if (!pws.value("ready", false) && !pws.value("error", std::string()).empty()) ImGui::TextColored(rgbv(0xE0A040), "%s", tr_msg(pws.value("error", std::string())).c_str());
+    ImGui::TextDisabled("%s", tr("Pick a slot on the left. Looks keep your item's stats. Colors are the game's own dye and stay in your save."));
+
+    const json worn = st.value("worn", json::array());
+    auto worn_for_slot = [&](int s) -> const json* { for (auto& x : worn) if (x.value("equip_type", -1) == kSlots[s].equip) return &x; return nullptr; };
+
+    const float avail = ImGui::GetContentRegionAvail().x, leftW = std::min(S(300), avail * .38f), rowH = S(58);
+    // ---- left: slots
+    ImGui::BeginChild("##apslots", ImVec2(leftW, rowH * kNumSlots + S(16)), ImGuiChildFlags_Borders);
+    for (int s = 0; s < kNumSlots; ++s) {
+        const json* w = worn_for_slot(s);
+        ImGui::PushID(s);
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        if (ImGui::Selectable("##slot", sel == s, 0, ImVec2(0, rowH - S(4)))) sel = s;
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const float ic = rowH - S(10);
+        const ImVec2 ia(p.x + S(2), p.y + S(2)), ib(p.x + S(2) + ic, p.y + S(2) + ic);
+        tile_bg(dl, ia, ib, false);
+        std::string lookName; bool hasLook = false, hidden = false;
+        if (w && w->contains("look")) {
+            const json& L = (*w)["look"]; hasLook = true; hidden = L.value("mode", std::string()) == "hidden";
+            lookName = hidden ? tr("Hidden") : L.value("donor_name", std::string());
+        }
+        if (w) {
+            std::string icon = w->value("icon", std::string());
+            if (hasLook && !hidden) { auto f = iconOf.find((*w)["look"].value("donor", std::string())); if (f != iconOf.end()) icon = f->second; }
+            if (hidden) hidden_glyph(dl, ImVec2(ia.x + S(5), ia.y + S(5)), ImVec2(ib.x - S(5), ib.y - S(5)), rgb(ui::kBone, .85f));
+            else if (!icon.empty()) trinity::ui::DrawItemIcon(dl, icon.c_str(), ImVec2(ia.x + S(4), ia.y + S(4)), ImVec2(ib.x - S(4), ib.y - S(4)));
+        }
+        if (hasLook) frame_gold(dl, ImVec2(ia.x + 1, ia.y + 1), ImVec2(ib.x - 1, ib.y - 1), S(1.5f), 1.f);
+        const float tx = ib.x + S(8);
+        dl->PushClipRect(ImVec2(tx, p.y), ImVec2(p.x + leftW - S(10), p.y + rowH), true);
+        dl->AddText(ImVec2(tx, p.y + S(3)), rgb(ui::kGoldHi), tr(kSlots[s].name));
+        dl->AddText(ImVec2(tx, p.y + S(21)), rgb(ui::kBone, .75f), w ? w->value("name", std::string()).c_str() : tr("(nothing worn)"));
+        if (hasLook) dl->AddText(ImVec2(tx, p.y + S(38)), rgb(ui::kGreen), (std::string(tr("Look:")) + " " + lookName).c_str());
+        dl->PopClipRect();
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+    ImGui::SameLine();
+
+    // ---- right: the selected slot
+    ImGui::BeginChild("##apedit", ImVec2(0, S(560)), ImGuiChildFlags_Borders);
+    const json* w = worn_for_slot(sel);
+    ImGui::TextUnformatted(tr(kSlots[sel].name));
+    if (!w) ImGui::TextDisabled("%s", tr("Nothing worn in this slot - put a piece on first."));
+    else {
+        ImGui::SameLine(); ImGui::TextDisabled("%s", w->value("name", std::string()).c_str());
+        const char* modes[] = { tr("LOOK"), tr("COLOR") };
+        ui::tabs(modes, 2, &mode);
+        if (mode == 1) {
+            if (w->contains("look") && (*w)["look"].value("mode", std::string()) == "item")
+                ImGui::TextColored(rgbv(0xE0A040), "%s", tr("This slot shows another look. Colors change your real item; you see them when the slot is back to its own look."));
+            draw_dye_for_tag((uint16_t)w->value("tag", 0xFFFF));
+        } else {
+            if (ghost(tr("Own look"), S(120))) msg = transmog_call("transmog.preview", { {"slot", sel}, {"original", true}, {"save", true} }).value("message", std::string());
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!hideOk);
+            if (ghost(tr("Hide"), S(120))) msg = transmog_call("transmog.preview", { {"slot", sel}, {"hidden", true}, {"save", true} }).value("message", std::string());
+            ImGui::EndDisabled();
+            if (!hideOk && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tr("Hiding a piece does not work on this game version yet."));
+            ImGui::SameLine(); ImGui::Checkbox(tr("Show looks made for other bodies"), &allBodies);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Most NPC outfits have no model for your character and show up as a plain shirt."));
+            ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##apq", tr("Search looks..."), q, sizeof q);
+            if (lastq != q || lastSel != sel || lastAll != allBodies || now - tl > 3000) {
+                tl = now;
+                json r = transmog_call("transmog.list", { {"slot", sel}, {"q", std::string(q)}, {"max", 600}, {"all_bodies", allBodies} });
+                if (r.value("ok", false)) { looks = r["data"].value("looks", json::array()); lastq = q; lastSel = sel; lastAll = allBodies; }
+                else looks = json::array();
+                for (auto& L : looks) iconOf[L.value("key", std::string())] = L.value("icon", std::string());
+            }
+            if (!msg.empty()) ImGui::TextDisabled("%s", tr_msg(msg).c_str());
+            const std::string cur = w->contains("look") ? (*w)["look"].value("donor", std::string()) : std::string();
+            const float tsz = S(64), gap = S(6);
+            ImGui::BeginChild("##aplooks", ImVec2(0, 0), ImGuiChildFlags_None);
+            if (looks.empty()) ImGui::TextDisabled("%s", catOk ? tr("No looks match.") : tr("Reading the item table..."));
+            const int perRow = std::max(1, (int)((ImGui::GetContentRegionAvail().x + gap) / (tsz + gap)));
+            int k = 0;
+            for (auto& L : looks) {
+                const std::string key = L.value("key", std::string());
+                if (k % perRow) ImGui::SameLine(0, gap);
+                ++k;
+                const int t = tile(key.c_str(), L.value("icon", std::string()).c_str(), false, key == cur, tsz);
+                if (t == 2) ImGui::SetTooltip("%s", L.value("name", std::string()).c_str());
+                if (t == 1) msg = transmog_call("transmog.preview", { {"slot", sel}, {"item", key}, {"save", true} }).value("message", std::string());
+            }
+            ImGui::EndChild();
+        }
+    }
+    ImGui::EndChild();
+    appearance_outfits(presets, msg, t0);
 }
 
 } // namespace wb

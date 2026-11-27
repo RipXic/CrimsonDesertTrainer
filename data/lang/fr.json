@@ -58,7 +58,7 @@
  "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).": "En l'air, maintenez Verr. Maj pour monter et Ctrl pour descendre (RB / RT à la manette).",
  "Flight speed": "Vitesse de vol",
  "True flight (press F or LB + A in the air)": "Vrai vol (F ou LB + A en l'air)",
- "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.": "Sautez ou planez, puis appuyez sur F (manette : maintenez LB, appuyez sur A) pour voler. Restez en vol stationnaire ; Verr. Maj / Ctrl (ou RB / RT) pour monter et plonger ; ZQSD / stick gauche pour diriger ; Vitesse de vol règle l'allure. Appuyez de nouveau sur F ou Espace (X à la manette) pour vous laisser tomber. L'activer désactive Vol libre et Vol plané.",
+ "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.": "Sautez, puis appuyez sur F (manette : maintenez LB, appuyez sur A) pour voler - au sol, rien ne se passe. Vous volez dans la pose de vol plané du jeu ; Verr. Maj / Ctrl (ou RB / RT) montent et descendent ; ZQSD / stick gauche dirigent ; Maj vole plus vite ; Vitesse de vol règle l'allure. F à nouveau ou Espace (X sur manette) pour lâcher ; l'atterrissage met fin au vol. L'activer désactive Vol libre et Vol plané.",
  "Glide flight": "Vol plané",
  "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.": "Vol plané illimité qui se dirige comme un vol : regardez où vous voulez aller. Maintenez saut pour monter, accroupi pour plonger.",
  "How fast glide flight moves (1 = normal glide speed).": "Vitesse du vol plané (1 = vitesse normale).",
@@ -93,7 +93,7 @@
  "One-hit kill": "Tuer en un coup",
  "Your hits kill normal enemies and bosses in one strike.": "Vos coups tuent les ennemis normaux et les boss en un seul coup.",
  "Damage dealt": "Dégâts infligés",
- "Multiplier on the damage you deal (1.0 = normal).": "Multiplicateur des dégâts que vous infligez (1.0 = normal).",
+ "Multiplier on the damage you deal (0 = none, 1.0 = normal).": "Multiplicateur des dégâts que vous infligez (0 = aucun, 1.0 = normal).",
  "Damage taken": "Dégâts subis",
  "Multiplier on the damage you take (0 = none, 1.0 = normal).": "Multiplicateur des dégâts que vous subissez (0 = aucun, 1.0 = normal).",
  "Easy perfect parry": "Parade parfaite facile",
@@ -732,5 +732,9 @@
  "Everyone you've met is already at max trust": "Tous ceux que vous avez rencontrés sont déjà à la confiance max",
  "Run": "Lancer",
  "Hotkey:": "Raccourci :",
- "Settings": "Paramètres"
+ "Settings": "Paramètres",
+ "Classic flight pose (no glide)": "Pose de vol classique (sans plané)",
+ "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "Le vrai vol et le vol libre ouvrent le vol plané du jeu (cape déployée comme des ailes) une fois en l'air, pour voler au lieu de flotter dans la pose de chute. Activez ceci pour l'ancienne pose flottante (aussi si votre partie n'a pas encore le vol plané).",
+ "Flight momentum": "Élan de vol",
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "Combien la vitesse s'accumule et se prolonge (0 = départs et arrêts instantanés comme avant, 1 = normal, 2-3 = lourd). Maj vole plus vite."
 }

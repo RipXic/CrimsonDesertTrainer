@@ -5,6 +5,7 @@
 #include "imgui.h"
 #include "trinity/game/dye.h"
 #include "trinity/game/dye_data.h"
+#include "trinity/game/player.h"
 #include "trinity/gui/icons.h"
 #include <algorithm>
 #include <cmath>
@@ -109,61 +110,8 @@ static bool contains_ci(const char* hay, const char* needle) {
     return h.find(n) != std::string::npos;
 }
 
-void draw_dye_editor() {
-    report_status();
-    undo_pump();
-
-    // ---- target
-    const char* chars[] = { "Kliff", "Damiane", "Oongka" };
-    ImGui::SetNextItemWidth(S(170));
-    const char* targets[] = { tr("What I'm wearing"), tr("My mount / horse"), tr("Gear in my bag") };
-    if (ImGui::Combo("##dtarget", &g_target, targets, 3)) {
-        Dye::SetTargetMode(g_target); g_have_sel = false; g_scope = 0;
-    }
-    ImGui::SameLine(); ImGui::SetNextItemWidth(S(130));
-    if (g_target == 1) { if (ImGui::InputInt(tr("Mount #"), &g_mount)) { g_mount = std::max(0, g_mount); Dye::SetActiveMount(g_mount); g_have_sel = false; } }
-    else { if (ImGui::Combo("##dchar", &g_char, chars, 3)) { Dye::SetActiveCharacter(g_char); g_have_sel = false; } }
-    ImGui::SameLine();
-    if (ImGui::Button(tr("View in game"))) { overlay_set_visible(false); toast("Looking at your character - press " + panel_key_name() + " to come back"); }
-    ImGui::SameLine();
-    ImGui::BeginDisabled(g_undo.empty() || !g_replay.empty() || Dye::Busy());
-    if (ImGui::Button(g_undo.empty() ? tr("Undo") : (std::string(tr("Undo:")) + " " + tr_msg(g_undo.back().what)).c_str())) {
-        UndoStep u = g_undo.back(); g_undo.pop_back();
-        g_replay_mode = u.mode; g_replay.assign(u.zones.begin(), u.zones.end());
-    }
-    ImGui::EndDisabled();
-    if (!Dye::Ready()) { ImGui::TextDisabled("%s", tr("Dye needs your equipment loaded - be in the world (change any gear piece once if this stays).")); return; }
-    if (Dye::Busy() || !g_replay.empty()) { ImGui::SameLine(); ImGui::TextColored(ImVec4(0.95f, 0.7f, 0.27f, 1), "%s", tr("working...")); }
-    ImGui::Separator();
-
-    // ---- left: pieces
-    ImGui::BeginChild("##dslots", ImVec2(S(270), 0), ImGuiChildFlags_Borders);
-    if (g_target == 2) { ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##dfilter", tr("Search bag..."), g_filter, sizeof g_filter); }
-    int n = Dye::SlotCount(), shown = 0;
-    for (int i = 0; i < n; ++i) {
-        Dye::SlotInfo s{};
-        if (!Dye::GetSlot(i, &s)) continue;
-        if (g_target == 2 && !contains_ci(s.itemName, g_filter)) continue;
-        ++shown;
-        ImGui::PushID(i);
-        ImVec2 p = ImGui::GetCursorScreenPos(); float h = S(40);
-        bool sel = g_have_sel && s.SameTarget(g_sel);
-        if (ImGui::Selectable("##s", sel, 0, ImVec2(0, h))) { g_sel = s; g_have_sel = true; g_zone = 0; }
-        if (sel) g_sel = s;   // keep the identity fresh as the snapshot refreshes
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        ui::DrawItemIcon(dl, s.icon, ImVec2(p.x + S(2), p.y + S(2)), ImVec2(p.x + h - S(2), p.y + h - S(2)));
-        dl->AddText(ImVec2(p.x + h + S(6), p.y + S(2)), IM_COL32(235, 229, 229, 255), s.itemName);
-        char sub[256]; snprintf(sub, sizeof sub, s.dyeCount == 1 ? tr("%s - %u dyed zone") : tr("%s - %u dyed zones"), tr(s.slotName), s.dyeCount);
-        dl->AddText(ImVec2(p.x + h + S(6), p.y + h * 0.5f), IM_COL32(150, 140, 142, 255), sub);
-        ImGui::PopID();
-    }
-    if (!shown) ImGui::TextDisabled("%s", g_target == 2 ? tr("No dyeable gear in your bag.") : tr("Nothing equipped."));
-    ImGui::EndChild();
-    ImGui::SameLine();
-
-    // ---- right: editor
-    ImGui::BeginChild("##dedit", ImVec2(0, 0), ImGuiChildFlags_Borders);
-    if (!g_have_sel) { ImGui::TextDisabled("%s", tr("Pick a piece on the left.")); ImGui::EndChild(); return; }
+// the editor for the selected piece (g_sel): zones, color, material, apply, saved looks
+static void draw_piece_body() {
     if (g_font_bold) ImGui::PushFont(g_font_bold);
     ImGui::Text("%s", g_sel.itemName);
     if (g_font_bold) ImGui::PopFont();
@@ -277,6 +225,93 @@ void draw_dye_editor() {
         ImGui::SameLine(); if (ImGui::SmallButton(tr("Delete"))) Dye::DeleteProfile(p.id);
         ImGui::PopID();
     }
+}
+
+static int active_char_seh() { int a = 0; __try { a = trinity::game::Player::GetActiveCharacterIdx(); } __except (EXCEPTION_EXECUTE_HANDLER) { a = 0; } return a < 0 || a > 2 ? 0 : a; }
+
+// Appearance page (appearance.cpp): the color editor for the worn piece in slot `tag` of the character you play.
+bool draw_dye_for_tag(uint16_t tag) {
+    report_status();
+    undo_pump();
+    if (g_target != 0) { g_target = 0; Dye::SetTargetMode(0); g_have_sel = false; g_scope = 0; }
+    const int ch = active_char_seh();
+    if (g_char != ch) { g_char = ch; Dye::SetActiveCharacter(ch); g_have_sel = false; }
+    if (!Dye::Ready()) { ImGui::TextDisabled("%s", tr("Dye needs your equipment loaded - be in the world (change any gear piece once if this stays).")); return false; }
+    const int n = Dye::SlotCount(); bool found = false;
+    for (int i = 0; i < n; ++i) {
+        Dye::SlotInfo s{}; if (!Dye::GetSlot(i, &s) || s.tag != tag) continue;
+        if (!g_have_sel || g_sel.tag != tag) g_zone = 0;
+        g_sel = s; g_have_sel = true; found = true; break;
+    }
+    if (!found) { ImGui::TextDisabled("%s", tr("This piece cannot be dyed here.")); return false; }
+    ImGui::BeginDisabled(g_undo.empty() || !g_replay.empty() || Dye::Busy());
+    if (ImGui::Button(g_undo.empty() ? tr("Undo") : (std::string(tr("Undo:")) + " " + tr_msg(g_undo.back().what)).c_str())) {
+        UndoStep u = g_undo.back(); g_undo.pop_back();
+        g_replay_mode = u.mode; g_replay.assign(u.zones.begin(), u.zones.end());
+    }
+    ImGui::EndDisabled();
+    if (Dye::Busy() || !g_replay.empty()) { ImGui::SameLine(); ImGui::TextColored(ImVec4(0.95f, 0.7f, 0.27f, 1), "%s", tr("working...")); }
+    if (!g_sel.dyeable) ImGui::TextColored(ImVec4(0.88f, 0.66f, 0.29f, 1), "%s", tr("The game does not list this piece as dyeable - colors may not show."));
+    draw_piece_body();
+    return true;
+}
+
+void draw_dye_editor() {
+    report_status();
+    undo_pump();
+
+    // ---- target
+    const char* chars[] = { "Kliff", "Damiane", "Oongka" };
+    ImGui::SetNextItemWidth(S(170));
+    const char* targets[] = { tr("What I'm wearing"), tr("My mount / horse"), tr("Gear in my bag") };
+    if (ImGui::Combo("##dtarget", &g_target, targets, 3)) {
+        Dye::SetTargetMode(g_target); g_have_sel = false; g_scope = 0;
+    }
+    ImGui::SameLine(); ImGui::SetNextItemWidth(S(130));
+    if (g_target == 1) { if (ImGui::InputInt(tr("Mount #"), &g_mount)) { g_mount = std::max(0, g_mount); Dye::SetActiveMount(g_mount); g_have_sel = false; } }
+    else { if (ImGui::Combo("##dchar", &g_char, chars, 3)) { Dye::SetActiveCharacter(g_char); g_have_sel = false; } }
+    ImGui::SameLine();
+    if (ImGui::Button(tr("View in game"))) { overlay_set_visible(false); toast("Looking at your character - press " + panel_key_name() + " to come back"); }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(g_undo.empty() || !g_replay.empty() || Dye::Busy());
+    if (ImGui::Button(g_undo.empty() ? tr("Undo") : (std::string(tr("Undo:")) + " " + tr_msg(g_undo.back().what)).c_str())) {
+        UndoStep u = g_undo.back(); g_undo.pop_back();
+        g_replay_mode = u.mode; g_replay.assign(u.zones.begin(), u.zones.end());
+    }
+    ImGui::EndDisabled();
+    if (!Dye::Ready()) { ImGui::TextDisabled("%s", tr("Dye needs your equipment loaded - be in the world (change any gear piece once if this stays).")); return; }
+    if (Dye::Busy() || !g_replay.empty()) { ImGui::SameLine(); ImGui::TextColored(ImVec4(0.95f, 0.7f, 0.27f, 1), "%s", tr("working...")); }
+    ImGui::Separator();
+
+    // ---- left: pieces
+    ImGui::BeginChild("##dslots", ImVec2(S(270), 0), ImGuiChildFlags_Borders);
+    if (g_target == 2) { ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##dfilter", tr("Search bag..."), g_filter, sizeof g_filter); }
+    int n = Dye::SlotCount(), shown = 0;
+    for (int i = 0; i < n; ++i) {
+        Dye::SlotInfo s{};
+        if (!Dye::GetSlot(i, &s)) continue;
+        if (g_target == 2 && !contains_ci(s.itemName, g_filter)) continue;
+        ++shown;
+        ImGui::PushID(i);
+        ImVec2 p = ImGui::GetCursorScreenPos(); float h = S(40);
+        bool sel = g_have_sel && s.SameTarget(g_sel);
+        if (ImGui::Selectable("##s", sel, 0, ImVec2(0, h))) { g_sel = s; g_have_sel = true; g_zone = 0; }
+        if (sel) g_sel = s;   // keep the identity fresh as the snapshot refreshes
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ui::DrawItemIcon(dl, s.icon, ImVec2(p.x + S(2), p.y + S(2)), ImVec2(p.x + h - S(2), p.y + h - S(2)));
+        dl->AddText(ImVec2(p.x + h + S(6), p.y + S(2)), IM_COL32(235, 229, 229, 255), s.itemName);
+        char sub[256]; snprintf(sub, sizeof sub, s.dyeCount == 1 ? tr("%s - %u dyed zone") : tr("%s - %u dyed zones"), tr(s.slotName), s.dyeCount);
+        dl->AddText(ImVec2(p.x + h + S(6), p.y + h * 0.5f), IM_COL32(150, 140, 142, 255), sub);
+        ImGui::PopID();
+    }
+    if (!shown) ImGui::TextDisabled("%s", g_target == 2 ? tr("No dyeable gear in your bag.") : tr("Nothing equipped."));
+    ImGui::EndChild();
+    ImGui::SameLine();
+
+    // ---- right: editor
+    ImGui::BeginChild("##dedit", ImVec2(0, 0), ImGuiChildFlags_Borders);
+    if (!g_have_sel) { ImGui::TextDisabled("%s", tr("Pick a piece on the left.")); ImGui::EndChild(); return; }
+    draw_piece_body();
     ImGui::EndChild();
 }
 

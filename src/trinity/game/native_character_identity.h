@@ -7,12 +7,17 @@
 #include "../mem/safe_memory.h"
 #include "../core/version_detect.h"
 
+namespace wb { uintptr_t tbl_key_field(uintptr_t row); }   // tables.cpp
+
 namespace trinity::game
 {
     // TU 2.02 native DyeVisualSet 140917122..12E obtains CharacterInfo from
     // owner+68 -> sub+20 -> status+30 (u16 row), NOT from worn item TypeIDs.
     // Native getter 140383820 reads table+8 count and table+58 row pointers.
     // Read resident data only: calling that getter can trigger lazy-load writes.
+    // Crimson Bridge: game 3840 loads StaticInfo rows lazily and moved the row's name holder to its table slot
+    // (tables.cpp tbl_key_field: slot + 8; returns the row itself for the old layout).
+    inline uintptr_t NativeRowNameAt(uintptr_t def, uintptr_t nameOff) { return ::wb::tbl_key_field(def) + nameOff; }
     inline int ReadNativeCharacterIdentity(uintptr_t owner, uintptr_t tableGlobal)
     {
         using namespace trinity::mem;
@@ -31,7 +36,7 @@ namespace trinity::game
             !Read32(table + 8, &count) || !count || count > 65536 || row >= count ||
             !ReadPtr(table + 0x58, &defs) || !IsValidUserPtr(defs) ||
             !ReadPtr(defs + uintptr_t{row} * 8, &def) || !IsValidUserPtr(def) ||
-            !ReadPtr(def + nameOff_, &textObject) || !IsValidUserPtr(textObject) ||
+            !ReadPtr(NativeRowNameAt(def, nameOff_), &textObject) || !IsValidUserPtr(textObject) ||
             !ReadPtr(textObject, &text) || !IsValidUserPtr(text)) return -1;
 
         char key[64]{};
@@ -51,7 +56,7 @@ namespace trinity::game
             !Read32(table + 8, &currentCount) || currentCount != count ||
             !ReadPtr(table + 0x58, &current) || current != defs ||
             !ReadPtr(defs + uintptr_t{row} * 8, &current) || current != def ||
-            !ReadPtr(def + nameOff_, &current) || current != textObject ||
+            !ReadPtr(NativeRowNameAt(def, nameOff_), &current) || current != textObject ||
             !ReadPtr(textObject, &current) || current != text) return -1;
         return identity;
     }

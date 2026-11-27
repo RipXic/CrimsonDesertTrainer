@@ -247,6 +247,7 @@ void draw_item_creator();
 void draw_skills_tab();                             // panel tab: skill lending (skills_tab.cpp)
 void draw_camp_tab();                               // panel tab: Greymane camp (camp_tab.cpp)
 void draw_places_section();                         // Travel tab: places list (places.cpp)
+void draw_appearance_page();                        // Appearance tab: looks + dye (transmog.cpp)
 void item_catalog_load();
 
 json cmd_unload(const json& a);

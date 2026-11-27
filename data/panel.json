@@ -324,10 +324,34 @@
               "id": "true_flight",
               "label": "True flight (press F or LB + A in the air)",
               "type": "toggle",
-              "desc": "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.",
+              "desc": "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.",
               "action": {
                 "kind": "state",
                 "field": "trueFlight"
+              }
+            },
+            {
+              "id": "flight_classic",
+              "label": "Classic flight pose (no glide)",
+              "type": "toggle",
+              "desc": "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).",
+              "action": {
+                "kind": "state",
+                "field": "flightClassic"
+              }
+            },
+            {
+              "id": "flight_smooth",
+              "label": "Flight momentum",
+              "type": "float",
+              "min": 0,
+              "max": 3,
+              "step": 0.1,
+              "default": 1,
+              "desc": "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.",
+              "action": {
+                "kind": "state",
+                "field": "flightSmooth"
               }
             },
             {
@@ -543,11 +567,11 @@
               "id": "dmg_out",
               "label": "Damage dealt",
               "type": "float",
-              "min": 0.1,
+              "min": 0,
               "max": 50,
               "step": 0.1,
               "default": 1,
-              "desc": "Multiplier on the damage you deal (1.0 = normal).",
+              "desc": "Multiplier on the damage you deal (0 = none, 1.0 = normal).",
               "action": {
                 "kind": "state",
                 "field": "dmgOutMult"

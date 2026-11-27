@@ -58,7 +58,7 @@
  "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).": "Havadayken yükselmek için Caps Lock, alçalmak için Ctrl basılı tut (kontrolcüde RB / RT).",
  "Flight speed": "Uçuş hızı",
  "True flight (press F or LB + A in the air)": "Gerçek uçuş (havada F veya LB + A'ya bas)",
- "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.": "Zıpla veya süzül, sonra uçmak için F'ye bas (kontrolcü: LB basılı tut, A'ya bas). Yerinde asılı kal; Caps Lock / Ctrl (veya RB / RT) yükselir ve dalar; WASD / sol çubuk yön verir; Uçuş hızı tempoyu belirler. Düşmek için tekrar F'ye veya Space'e (kontrolcüde X) bas. Bunu açmak Serbest uçuş ve Süzülerek uçuşu kapatır.",
+ "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.": "Zıpla, sonra uçmak için F'ye bas (kumanda: LB'yi basılı tut, A'ya bas) - yerdeyken hiçbir şey olmaz. Oyunun kendi süzülme pozunda uçarsın; Caps Lock / Ctrl (veya RB / RT) yükselir ve alçalır; WASD / sol çubuk yön verir; Shift daha hızlı uçar; Uçuş hızı tempoyu belirler. Bırakmak için F'ye tekrar veya Boşluk'a (kumandada X) bas; iniş uçuşu bitirir. Açmak Serbest uçuşu ve Süzülme uçuşunu kapatır.",
  "Glide flight": "Süzülerek uçuş",
  "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.": "Uçar gibi yönlendirilen sınırsız süzülme: gitmek istediğin yöne bak. Yükselmek için zıplamayı, dalmak için çömelmeyi basılı tut.",
  "How fast glide flight moves (1 = normal glide speed).": "Süzülerek uçuşun hızı (1 = normal süzülme hızı).",
@@ -93,7 +93,7 @@
  "One-hit kill": "Tek vuruşta öldürme",
  "Your hits kill normal enemies and bosses in one strike.": "Vuruşların normal düşmanları ve boss'ları tek darbede öldürür.",
  "Damage dealt": "Verilen hasar",
- "Multiplier on the damage you deal (1.0 = normal).": "Verdiğin hasarın çarpanı (1.0 = normal).",
+ "Multiplier on the damage you deal (0 = none, 1.0 = normal).": "Verdiğin hasarın çarpanı (0 = yok, 1.0 = normal).",
  "Damage taken": "Alınan hasar",
  "Multiplier on the damage you take (0 = none, 1.0 = normal).": "Aldığın hasarın çarpanı (0 = yok, 1.0 = normal).",
  "Easy perfect parry": "Kolay kusursuz savuşturma",
@@ -732,5 +732,9 @@
  "Everyone you've met is already at max trust": "Tanıştığın herkes zaten maksimum güvende",
  "Run": "Çalıştır",
  "Hotkey:": "Kısayol tuşu:",
- "Settings": "Ayarlar"
+ "Settings": "Ayarlar",
+ "Classic flight pose (no glide)": "Klasik uçuş pozu (süzülme yok)",
+ "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "Gerçek uçuş ve Serbest uçuş havadayken oyunun kendi süzülmesini açar (pelerin kanat gibi açılır), böylece düşme pozunda süzülmek yerine uçarsın. Eski süzülme pozu için bunu aç (oyununda henüz süzülme yoksa da).",
+ "Flight momentum": "Uçuş ataleti",
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "Hızın ne kadar biriktiği ve sürdüğü (0 = eskisi gibi anında kalkış ve duruş, 1 = normal, 2-3 = ağır). Shift daha hızlı uçar."
 }

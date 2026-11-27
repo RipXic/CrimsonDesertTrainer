@@ -5,6 +5,8 @@
 #include "dualsense.h"
 
 #include <MinHook.h>
+#include <atomic>
+#include <climits>
 
 #include "../core/state.h"
 
@@ -42,6 +44,31 @@ namespace trinity::hooks
         }
     }
 
+    // Crimson Bridge (2026-11-27, research): forced right-stick Y for the glide pose blend ("RightStickY").
+    // INT_MIN = off. With no pad connected a neutral virtual pad is reported while the override is on.
+    std::atomic<int> g_forceRY{INT_MIN};
+    std::atomic<bool> g_forceAlways{false};   // dev: force even with no pad / idle pad (research)
+    static DWORD ApplyForce(DWORD r, DWORD i, XINPUT_STATE* s)
+    {
+        // 2026-11-27 16:40 live: a virtual pad (no pad connected) or a pose fed to an idle pad switches the game's prompts
+        // to controller icons for keyboard players. So the pose is fed only to a real pad used in the last 15 s.
+        static ULONGLONG s_padUsedAt = 0;
+        if (r == ERROR_SUCCESS && i == 0 && s) {
+            const XINPUT_GAMEPAD& g = s->Gamepad;
+            if (g.wButtons || g.bLeftTrigger > 30 || g.bRightTrigger > 30 || g.sThumbLX > 8000 || g.sThumbLX < -8000 ||
+                g.sThumbLY > 8000 || g.sThumbLY < -8000 || g.sThumbRX > 8000 || g.sThumbRX < -8000 ||
+                g.sThumbRY > 8000 || g.sThumbRY < -8000) s_padUsedAt = GetTickCount64();
+        }
+        const int f = g_forceRY.load(std::memory_order_relaxed);
+        if (f == INT_MIN || i != 0 || !s) return r;
+        if (g_forceAlways.load(std::memory_order_relaxed)) { if (r != ERROR_SUCCESS) { ZeroMemory(s, sizeof *s); r = ERROR_SUCCESS; } }   // dev research
+        else if (r != ERROR_SUCCESS || !s_padUsedAt || GetTickCount64() - s_padUsedAt > 15000) return r;   // keyboard player: leave it alone
+        if (s->Gamepad.sThumbRY > 9000 || s->Gamepad.sThumbRY < -9000) return r;   // the player is using the stick
+        s->Gamepad.sThumbRY = static_cast<SHORT>(f);
+        ++s->dwPacketNumber;
+        return r;
+    }
+
     // A distinct detour per module so each can call the matching trampoline
     // (MinHook can't tell us which target a shared detour was invoked for).
     #define TRINITY_XINPUT_DETOUR(NAME, ORIG)                              \
@@ -55,7 +82,7 @@ namespace trinity::hooks
             }                                                              \
             if (r == ERROR_SUCCESS && s && State::Get().menuOpen)          \
                 Neutralize(s);                                             \
-            return r;                                                      \
+            return ApplyForce(r, i, s);                                    \
         }
     TRINITY_XINPUT_DETOUR(hk_1_4,   o_1_4)
     TRINITY_XINPUT_DETOUR(hk_1_3,   o_1_3)

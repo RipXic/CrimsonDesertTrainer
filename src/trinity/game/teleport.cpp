@@ -9,11 +9,14 @@ namespace wb { extern std::atomic<bool> g_features_off; }   // hot reload: this 
 #include <algorithm>
 namespace wb { extern std::atomic<bool> g_autoParry, g_autoEvade, g_autoCounter, g_glideFlight;
   extern std::atomic<float> g_glideSpeed, g_glideLift; extern std::atomic<int> g_counterVk;
-  extern std::atomic<bool> g_trueFlight, g_trueFlightActive;
+  inline std::atomic<bool> g_flightOnGround{false}, g_flightFromJump{false};
+  extern std::atomic<bool> g_trueFlight, g_trueFlightActive, g_flightClassic; extern std::atomic<float> g_flightSmooth, g_flightLeanDeg;
   extern std::atomic<unsigned> g_justCalls[2], g_justPlayer[2], g_justForced[2]; void auto_counter_fire();
   extern std::atomic<uintptr_t> g_justCand[4], g_justLastMgr, g_justClient[3]; extern std::atomic<int> g_justWhich;
   void just_record(uintptr_t mgr, uintptr_t ret, int guard, int result, bool player); void just_window_open(); }
 #include <intrin.h>
+#include <climits>
+namespace trinity::hooks { extern std::atomic<int> g_forceRY; }   // xinput_hook.cpp: glide pose stick
 namespace wb { void guard_tx_enter(); void guard_tx_leave(); }   // Crimson Bridge guard
 namespace wb { bool tx_active(); void keep_items_tick(); void snap_aim_tick(); void trust_tick(); }   // Crimson Bridge 298648703 guard
 #include "../core/tick_metrics.h"
@@ -1768,6 +1771,12 @@ namespace trinity::game
 
             // Crimson Bridge true flight: F (or LB + A) while airborne -> hover flight on the free-flight engine
             // (E / Q or the fly buttons climb and dive, WASD / stick steer). F again, or landing, ends it.
+            // 2026-11-27 natural flight (RipXic: "feels like floating and adjusting the height"): the game's own glide pose
+            // (cloak wings, Space in the air) is opened for you once you are flying, then the trainer flies it with momentum.
+            // The glide is the game's own state, opened the way a player does (a Space press); our flight keeps it alive by
+            // never letting it land. Our own Space press is ignored by the stop-flying check below (s_glideKeyQuietUntil).
+            static int s_glideStep = 0;                 // 0 not asked this flight, 1 key down sent, 2 done
+            static ULONGLONG s_glideAt = 0, s_glideKeyQuietUntil = 0, s_flyAirSince = 0, s_jumpUpAt = 0; static float s_flyStartY = 0.0f, s_groundRef = 0.0f, s_glideTryY = 0.0f; static bool s_flyFromAir = false;
             static bool s_tf = false, s_tfKey = false, s_tfCancel = false, s_tfHeld = true; static int s_airF = 0, s_tfTakeoff = 0; static ULONGLONG s_tfTakeoffEnd = 0;
             {
                 // airborne = live height (read straight from the move owner) spans > 0.12 m within a 300 ms window,
@@ -1782,30 +1791,84 @@ namespace trinity::game
                 else { if (y0 < s_wMin) s_wMin = y0; if (y0 > s_wMax) s_wMax = y0; }
                 if (vy0 > 0.5f || vy0 < -0.5f) s_airUntil = now_ + 500;
                 s_airF = now_ < s_airUntil ? 1 : 0;
+                // 2026-11-27 (RipXic: LB+A on the ground made him race along the ground, then fall into a glide):
+                // the game's own "in the air" value - pa::ServerInteractionActorComponent [[owner+0x68]+0x98] float +0x164
+                // is 0 while standing and non-zero while airborne (jump, fall, hover, glide; 3840 live). Flight only
+                // starts in the air; on the ground F / LB+A do nothing, so walking and running stay normal.
+                // 15:52 live: the interaction "in air" value is also non-zero on the ground at times (a flight started while
+                // running) - not used any more. In the air = the game's glide is open, or the game's own vertical speed is
+                // clearly non-zero (jump / fall); standing, walking and running keep it at 0.
+                bool glideOpen_ = false;
+                {
+                    const uintptr_t own = Player::GetControlledOwner(); uintptr_t sub = 0, cc = 0; uint8_t g0 = 0, g1 = 0;
+                    if (own >= kMinPointer && ReadPtr(own + 0x68, &sub) && sub >= kMinPointer && ReadPtr(sub + 0x40, &cc) && cc >= kMinPointer &&
+                        Read8(cc + 0x9D, &g0) && Read8(cc + 0x9F, &g1)) glideOpen_ = (g0 & 1) && (g1 & 0x80);
+                }
+                static ULONGLONG s_vyMovingSince = 0;   // single-frame spikes (~-30) happen while standing: need 120 ms in a row
+                if (std::fabs(vy0) > 1.0f) { if (!s_vyMovingSince) s_vyMovingSince = now_; } else s_vyMovingSince = 0;
+                const bool airborne_ = glideOpen_ || (s_vyMovingSince && now_ - s_vyMovingSince >= 120);
+                static ULONGLONG s_tfStartedAt = 0;
+                // 16:00 live: during a jump the game moves him by animation - its vertical speed stays ~0. So from the ground
+                // the flight starts only for a REAL jump: Space / pad A pressed close to F / LB+A, and he rose >= 0.5 m.
+                static ULONGLONG s_jumpAt = 0; static bool s_jumpKeyWas = false; static float s_pendY = 0.0f, s_jumpY = 0.0f, s_jumpMaxY = 0.0f;
+                {
+                    XINPUT_STATE xj{}; bool jk = (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0 && now_ >= s_glideKeyQuietUntil;
+                    if (!jk && hooks::XInputReadReal(0, &xj) == ERROR_SUCCESS) jk = (xj.Gamepad.wButtons & XINPUT_GAMEPAD_A) != 0;
+                    if (jk && !s_jumpKeyWas) { s_jumpAt = now_; s_jumpY = s_jumpMaxY = y0; }
+                    if (s_jumpAt && now_ - s_jumpAt < 1500) s_jumpMaxY = std::max(s_jumpMaxY, y0);
+                    s_jumpKeyWas = jk;
+                }
+                static ULONGLONG s_tfPendingAt = 0, s_groundSince = 0;
                 bool key_ = (GetAsyncKeyState('F') & 0x8000) != 0;
                 XINPUT_STATE xs_{};
                 if (!key_ && hooks::XInputReadReal(0, &xs_) == ERROR_SUCCESS)
                     key_ = (xs_.Gamepad.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) && (xs_.Gamepad.wButtons & XINPUT_GAMEPAD_A);
                 const bool edge_ = key_ && !s_tfKey, release_ = !key_ && s_tfKey; s_tfKey = key_;
                 if (edge_) s_tfDownAt = now_;
-                bool cancel_ = (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0 || (xs_.Gamepad.wButtons & XINPUT_GAMEPAD_X) != 0;
+                bool cancel_ = ((GetAsyncKeyState(VK_SPACE) & 0x8000) != 0 && GetTickCount64() >= s_glideKeyQuietUntil) || (xs_.Gamepad.wButtons & XINPUT_GAMEPAD_X) != 0;
                 const bool cancelEdge_ = cancel_ && !s_tfCancel; s_tfCancel = cancel_;
+                if (s_jumpUpAt && now_ >= s_jumpUpAt) { INPUT ki{}; ki.type = INPUT_KEYBOARD; ki.ki.wScan = 0x39; ki.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP; SendInput(1, &ki, sizeof ki); s_jumpUpAt = 0; }
                 if (s_tf && cancelEdge_ && !st.menuOpen && s_tfTakeoff == 0) { LOG("[flight] off: Space / X"); s_tf = false; if (!st.freeFlight) s_flightAscended = false; }
                 if (!::wb::g_trueFlight.load(std::memory_order_relaxed) || isProtected) { if (s_tf) { LOG("[flight] off: toggle off or teleport protection"); if (!st.freeFlight) s_flightAscended = false; } s_tf = false; }
                 else if (!st.menuOpen) {
                     if (edge_) {
-                        if (s_tf) { LOG("[flight] off: F pressed"); s_tf = false; if (!st.freeFlight) s_flightAscended = false; s_tfHeld = true; }
-                        else if (s_airF > 0) { LOG("[flight] ON in air (vy %.2f, y-range %.2f, y %.1f, pos %d)", vy0, s_lastRange, y0, (int)pv_); s_tf = true; s_flightAscended = true; s_groundedFrames = 0; s_lastFlightY = y0; s_tfHeld = true; }
-                        else s_tfHeld = false;   // on the ground: wait and see if F is held
+                        if (s_tf && now_ - s_tfStartedAt < 500) { /* the same press (LB+A pressed twice / bounced) */ }
+                        else if (s_tf) { LOG("[flight] off: F pressed"); s_tf = false; if (!st.freeFlight) s_flightAscended = false; s_tfHeld = true; }
+                        else if (airborne_) { s_tfStartedAt = now_; ::wb::g_flightFromJump.store(false, std::memory_order_relaxed); LOG("[flight] ON in air (vy %.2f, y-range %.2f, y %.1f, pos %d)", vy0, s_lastRange, y0, (int)pv_); s_tf = true; s_flightAscended = true; s_groundedFrames = 0; s_lastFlightY = y0; s_tfHeld = true;
+                            if (vy0 > 0.5f) { s_tfTakeoff = 1; s_tfTakeoffEnd = now_ + 800; } }   // still rising from a jump: lift clear of the ground first
+                        else { s_tfPendingAt = now_; s_pendY = y0; s_tfHeld = true; }   // on the ground: only together with a real jump
                     }
-                    else if (key_ && !s_tfHeld && !s_tf && now_ - s_tfDownAt >= 350) {
-                        LOG("[flight] ON by holding F (take off; vy %.2f, y-range %.2f, y %.1f, pos %d)", vy0, s_lastRange, y0, (int)pv_);
-                        s_tf = true; s_flightAscended = true; s_groundedFrames = 0; s_lastFlightY = y0; s_tfHeld = true; s_tfTakeoff = 1; s_tfTakeoffEnd = now_ + 900;
+                    // LB+A on a pad: A is also the jump - start once that jump has him in the air (0.7 s window)
+                    const bool jumped_ = s_jumpAt && (s_jumpAt > s_tfPendingAt ? s_jumpAt - s_tfPendingAt : s_tfPendingAt - s_jumpAt) <= 600 && s_jumpMaxY - s_jumpY >= 0.1f;   // left the ground (>= 0.1 m) after the jump press
+                    if (!s_tf && s_tfPendingAt && now_ - s_tfPendingAt <= 900 && (airborne_ || jumped_)) {
+                        LOG("[flight] ON after the jump (y %.1f)", y0); s_tfPendingAt = 0; s_tfStartedAt = now_; ::wb::g_flightFromJump.store(true, std::memory_order_relaxed);
+                        s_tfTakeoff = 1; s_tfTakeoffEnd = now_ + 800;   // lift ~6 m off the jump before hovering (a hover at jump height sits on the ground)
+                        s_tf = true; s_flightAscended = true; s_groundedFrames = 0; s_lastFlightY = y0; s_tfHeld = true;
                     }
-                    if (release_ && !s_tfHeld && !s_tf) { LOG("[flight] F tap on ground ignored - hold F to take off (vy %.2f, y-range %.2f, y %.1f, pos %d)", vy0, s_lastRange, y0, (int)pv_); s_tfHeld = true; }
+                    if (s_tfPendingAt && now_ - s_tfPendingAt > 900) {
+                        LOG("[flight] F on the ground ignored (no jump: jump key %lld ms from F, rose %.2f m, vy %.2f, glide %d)",
+                            s_jumpAt ? (long long)s_jumpAt - (long long)s_tfPendingAt : -99999LL, s_jumpMaxY - s_jumpY, vy0, (int)glideOpen_);
+                        s_tfPendingAt = 0;
+                    }
                 }
                 if (s_tf) { static int s_tfLog = 0; if ((++s_tfLog % 60) == 0) LOG("[flight] flying: vy %.2f y %.1f ascended %d", vy0, y0, (int)s_flightAscended); }
                 if (s_tf && !s_flightAscended && s_tfTakeoff == 0) { LOG("[flight] off: landed"); s_tf = false; }   // landed (down near the ground)
+                {   // standing on the ground for 0.3 s while flying = landed (no racing along the ground at flight speed)
+                    const bool climbKey_ = (st.flyUpKeyVk && (GetAsyncKeyState(st.flyUpKeyVk) & 0x8000)) ||
+                                           (st.flyUpPadMask && (xs_.Gamepad.wButtons & st.flyUpPadMask) == st.flyUpPadMask);
+                    // 15:26 live: during a normal JUMP the value is 0 and there is no glide yet -> it looked like ground.
+                    // So also require: height still within 4 cm for a whole second (a hover always bobs ~±19 cm, a jump
+                    // moves) and the flight on for at least a second.
+                    static float s_gMin = 0.0f, s_gMax = 0.0f; static ULONGLONG s_gStart = 0; static bool s_gStill = false;
+                    if (now_ - s_gStart >= 1000) { s_gStill = (s_gMax - s_gMin) < 0.04f; s_gStart = now_; s_gMin = s_gMax = y0; }
+                    else { s_gMin = std::min(s_gMin, y0); s_gMax = std::max(s_gMax, y0); }
+                    const bool onGround_ = !glideOpen_ && s_gStill && now_ - s_tfStartedAt >= 1000;
+                    if (s_tf && onGround_ && !climbKey_) {
+                        if (!s_groundSince) s_groundSince = now_;
+                        if (now_ - s_groundSince >= 300) { LOG("[flight] off: on the ground"); s_tf = false; s_flightAscended = false; s_groundSince = 0; }
+                    } else s_groundSince = 0;
+                    ::wb::g_flightOnGround.store(onGround_, std::memory_order_relaxed);
+                }
                 if (!s_tf) s_tfTakeoff = 0;
                 ::wb::g_trueFlightActive.store(s_tf, std::memory_order_relaxed);
             }
@@ -1841,63 +1904,122 @@ namespace trinity::game
                     s_lastFlightY = curY;
                 }
 
-                static uint64_t s_hover = 0;
-                const float hoverLift = ((++s_hover % 2) == 0) ? 0.004f : -0.004f;
+                // ---- natural flight (2026-11-27): momentum + drifting hover + the game's glide pose
+                static float s_fv[3] = { 0.0f, 0.0f, 0.0f };   // the velocity we fly with (smoothed)
+                static LARGE_INTEGER s_qf{}, s_qLast{}; if (!s_qf.QuadPart) QueryPerformanceFrequency(&s_qf);
+                LARGE_INTEGER qNow; QueryPerformanceCounter(&qNow);
+                float dt = s_qLast.QuadPart ? (float)((double)(qNow.QuadPart - s_qLast.QuadPart) / (double)s_qf.QuadPart) : 0.016f;
+                s_qLast = qNow; if (dt <= 0.0f || dt > 0.25f) dt = 0.016f;
+                const float smooth = std::clamp(::wb::g_flightSmooth.load(std::memory_order_relaxed), 0.0f, 3.0f);
+                auto follow = [&](float cur, float tgt, float rate) {   // exponential approach; smooth 0 = instant
+                    if (smooth < 0.05f) return tgt;
+                    return cur + (tgt - cur) * (1.0f - std::exp(-rate / smooth * dt));
+                };
+                const double tSec = (double)qNow.QuadPart / (double)s_qf.QuadPart;
+                const float bob = 0.35f * (float)std::sin(tSec * 2.0 * 3.14159265 * 0.30);   // gentle drift while hovering
 
                 if (s_flightAscended)
                 {
+                    const ULONGLONG nowF = GetTickCount64();
+                    float pNow_[3]; const float yNow_ = ReadVec3(moveOwner + kOff_MoveOwner_Position, pNow_) ? pNow_[1] : g_posY.load(std::memory_order_relaxed);
+                    const bool now_ms_fromJump_ok = !::wb::g_flightFromJump.load(std::memory_order_relaxed);   // a jump start is near the ground: keep the 6 m rule
+                    if (!s_flyAirSince) { s_flyAirSince = nowF; s_flyStartY = yNow_; s_flyFromAir = s_tf && s_tfTakeoff == 0 && v[1] < -1.5f && now_ms_fromJump_ok; s_groundRef = s_flyFromAir ? yNow_ - 30.0f : yNow_; for (float& c : s_fv) c = 0.0f; s_fv[1] = v[1] > 0.0f ? v[1] : 0.0f;
+                        // take-off from the ground: start at full climb speed - the game snaps small upward speeds back to the ground
+                        if (s_tfTakeoff > 0 || in.up) s_fv[1] = std::max(s_fv[1], std::clamp(st.flightSpeed, 3.0f, 35.0f)); }
+                    // Is the game's glide open? 3840 live (2026-11-27): pa::ServerCharacterControlActorComponent = [[owner+0x68]+0x40],
+                    // byte +0x9D bit 0 and +0x9F bit 7 are set only while gliding (ground / plain fall: 0, 0; +0x9A 4 -> 0).
+                    auto glide_open = []() -> int {   // 1 open, 0 closed, -1 unknown
+                        const uintptr_t own = Player::GetControlledOwner(); uintptr_t sub = 0, cc = 0; uint8_t b[2]{};
+                        if (own < kMinPointer || !ReadPtr(own + 0x68, &sub) || sub < kMinPointer || !ReadPtr(sub + 0x40, &cc) || cc < kMinPointer) return -1;
+                        if (!Read8(cc + 0x9D, &b[0]) || !Read8(cc + 0x9F, &b[1])) return -1;
+                        return ((b[0] & 1) && (b[1] & 0x80)) ? 1 : 0;
+                    };
+                    static ULONGLONG s_glideClosedSince = 0, s_glideLastTry = 0;
+                    // open the game's glide once we are clearly in the air, key held until the game opens it (max 1.2 s)
+                    if (!::wb::g_flightClassic.load(std::memory_order_relaxed) && !st.menuOpen && !st.textCapture) {
+                        const int gOpen = glide_open();
+                        // the glide closed (terrain touch, landing on a ledge...): ask again after 0.5 s, at most every 2.5 s
+                        if (s_glideStep == 2 && gOpen == 0) {
+                            if (!s_glideClosedSince) s_glideClosedSince = nowF;
+                            if (nowF - s_glideClosedSince >= 500 && nowF - s_glideLastTry >= 2500 && yNow_ - s_groundRef >= 10.0f) { s_glideStep = 0; LOG("[flight] glide closed - opening it again"); }
+                        } else s_glideClosedSince = 0;
+                        // not while the take-off still pushes him up (the game opens the glide only while falling), and >= 6 m above the ground
+                        if (s_glideStep == 0 && s_tfTakeoff == 0 && nowF - s_flyAirSince >= 450 && (s_flyFromAir || yNow_ - s_groundRef >= 10.0f) && GetForegroundWindow()) {
+                            INPUT ki{}; ki.type = INPUT_KEYBOARD; ki.ki.wScan = 0x39; ki.ki.dwFlags = KEYEVENTF_SCANCODE;
+                            SendInput(1, &ki, sizeof ki);
+                            s_glideStep = 1; s_glideAt = nowF; s_glideLastTry = nowF; s_glideKeyQuietUntil = nowF + 1700; s_glideTryY = yNow_;
+                            LOG("[flight] opening the glide pose (Space down)");
+                        } else if (s_glideStep == 1 && (nowF - s_glideAt >= 700 || (gOpen == 1 && nowF - s_glideAt >= 150) || yNow_ < s_glideTryY - 2.5f)) {   // also: lost 2.5 m - stop, take control back   // not open in 0.7 s: take control back (drop ~2 m max)
+                            INPUT ki{}; ki.type = INPUT_KEYBOARD; ki.ki.wScan = 0x39; ki.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP;
+                            SendInput(1, &ki, sizeof ki);
+                            s_glideStep = 2; s_glideKeyQuietUntil = nowF + 400;
+                        }
+                    }
                     if (st.menuOpen || st.textCapture)
                     {
+                        for (float& c : s_fv) c = 0.0f;
                         WriteFloat(vel, 0.0f);
-                        WriteFloat(vel + 4, hoverLift);
+                        WriteFloat(vel + 4, 0.0f);
                         WriteFloat(vel + 8, 0.0f);
                         flyingNow = true;
                     }
                     else
                     {
                         constexpr float kMaxSafeVerticalSpeed = 35.0f;
-                        const float safeSpeed = (st.flightSpeed > kMaxSafeVerticalSpeed) ? kMaxSafeVerticalSpeed : st.flightSpeed;
+                        const bool boost = (GetAsyncKeyState(VK_LSHIFT) & 0x8000) != 0;
+                        float climb = (st.flightSpeed > kMaxSafeVerticalSpeed) ? kMaxSafeVerticalSpeed : st.flightSpeed;
+                        if (climb < 3.0f) climb = 3.0f;
+                        float ty = in.up && !in.down ? climb : in.down && !in.up ? -climb * 1.3f : bob;
 
-                        if (in.up && !in.down)
-                        {
-                            WriteFloat(vel + 4, safeSpeed);
-                            flyingNow = true;
-                        }
-                        else if (in.down && !in.up)
-                        {
-                            WriteFloat(vel + 4, -safeSpeed);
-                            flyingNow = true;
-                        }
-                        else
-                        {
-                            WriteFloat(vel + 4, hoverLift);
-                            flyingNow = true;
-                        }
-
+                        float tx = 0.0f, tz = 0.0f;
                         if (hasHoriz)
                         {
                             const float horizMult = (st.flightSpeed >= 1.0f) ? (st.flightSpeed * 0.75f + 1.0f) : 1.0f;
                             const float speedMult = (st.superRun && st.superRunMult > 1.0f) ? st.superRunMult : 1.0f;
-                            float targetX = v[0] * horizMult * speedMult;
-                            float targetZ = v[2] * horizMult * speedMult;
+                            tx = v[0] * horizMult * speedMult * (boost ? 1.6f : 1.0f);
+                            tz = v[2] * horizMult * speedMult * (boost ? 1.6f : 1.0f);
                             constexpr float kMaxSafeFlightSpeed = 35.0f;
-                            const float targetSpeed = std::sqrt(targetX * targetX + targetZ * targetZ);
-                            if (targetSpeed > kMaxSafeFlightSpeed)
-                            {
-                                const float scale = kMaxSafeFlightSpeed / targetSpeed;
-                                targetX *= scale;
-                                targetZ *= scale;
+                            const float m = std::sqrt(tx * tx + tz * tz);
+                            if (m > kMaxSafeFlightSpeed) { tx *= kMaxSafeFlightSpeed / m; tz *= kMaxSafeFlightSpeed / m; }
+                        }
+                        // speeding up is quicker than slowing down: you coast a little after letting go
+                        const float rH = hasHoriz ? 2.6f : 1.1f, rV = s_glideStep == 1 ? 12.0f : (in.up || in.down) ? 3.5f : 1.6f;
+                        s_fv[0] = follow(s_fv[0], tx, rH);
+                        s_fv[2] = follow(s_fv[2], tz, rH);
+                        s_fv[1] = follow(s_fv[1], ty, rV);
+                        if (s_glideStep == 1) {   // opening the glide: a gentle controlled drop (letting go entirely dropped him
+                            // 13 m in a second - the game builds its own fall speed in the background while we hover)
+                            s_fv[1] = -3.0f;
+                            WriteFloat(vel, s_fv[0]); WriteFloat(vel + 4, s_fv[1]); WriteFloat(vel + 8, s_fv[2]);
+                            ::wb::g_flightLeanDeg.store(0.0f, std::memory_order_relaxed);
+                        } else {
+                            // body lean (flight_pose.cpp): angle of travel from straight up - climbing = upright, level = ~85 deg
+                            const float hsL = std::sqrt(s_fv[0] * s_fv[0] + s_fv[2] * s_fv[2]);
+                            float lean = hsL > 0.3f ? std::atan2(hsL, s_fv[1]) * 57.29578f : 0.0f;
+                            lean = std::min(lean, 85.0f) * std::clamp((hsL - 1.0f) / 7.0f, 0.0f, 1.0f);   // slow drift stays upright
+                            ::wb::g_flightLeanDeg.store(lean, std::memory_order_relaxed);
+                            // Superman pose (2026-11-27): the glide's own blend space (gliding_normal.motionblending) blends the
+                            // head-first skydive pose by "RightStickY" (down = dive). We feed that stick value (xinput_hook.cpp)
+                            // from the forward speed: hovering / climbing straight = 0 (open wings), fast forward = full dive pose.
+                            // Diving down adds to it, climbing takes some away. A real right stick being pushed always wins.
+                            if (!::wb::g_flightClassic.load(std::memory_order_relaxed)) {
+                                float dive = std::clamp((hsL - 4.0f) / 10.0f, 0.0f, 1.0f);
+                                dive = std::clamp(dive - std::clamp(s_fv[1] / 20.0f, -0.4f, 0.5f), 0.0f, 1.0f);
+                                static float s_poseRY = 0.0f;
+                                s_poseRY += (dive - s_poseRY) * std::min(1.0f, 4.0f * dt);   // ~0.25 s blend
+                                ::trinity::hooks::g_forceRY.store(s_poseRY > 0.02f ? -static_cast<int>(s_poseRY * 32767.0f) : 0, std::memory_order_relaxed);
                             }
-                            WriteFloat(vel, targetX);
-                            WriteFloat(vel + 8, targetZ);
-                            flyingNow = true;
+                            if (::wb::g_flightOnGround.load(std::memory_order_relaxed) && !in.up) { s_fv[0] = v[0]; s_fv[2] = v[2]; }   // feet on the ground: the game's own speed
+                            else { WriteFloat(vel, s_fv[0]); WriteFloat(vel + 8, s_fv[2]); }
+                            WriteFloat(vel + 4, s_fv[1]);
                         }
-                        else
-                        {
-                            WriteFloat(vel, 0.0f);
-                            WriteFloat(vel + 8, 0.0f);
-                        }
+                        flyingNow = true;
                     }
+                }
+                else {
+                    s_flyAirSince = 0;
+                    if (s_glideStep == 1) { INPUT ki{}; ki.type = INPUT_KEYBOARD; ki.ki.wScan = 0x39; ki.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP; SendInput(1, &ki, sizeof ki); }
+                    s_glideStep = 0;
                 }
             }
             else
@@ -1905,6 +2027,9 @@ namespace trinity::game
                 if (s_flightAscended) s_forceLandFrames = 2;
                 s_flightAscended = false;
                 s_groundedFrames = 0;
+                s_flyAirSince = 0;
+                if (s_glideStep == 1) { INPUT ki{}; ki.type = INPUT_KEYBOARD; ki.ki.wScan = 0x39; ki.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP; SendInput(1, &ki, sizeof ki); }
+                s_glideStep = 0;
             }
 
             // Crimson Bridge glide flight
@@ -1927,6 +2052,13 @@ namespace trinity::game
                 }
             }
             g_flightEngaged.store(flyingNow, std::memory_order_relaxed);
+            if (!flyingNow || st.menuOpen) ::wb::g_flightLeanDeg.store(0.0f, std::memory_order_relaxed);
+            {   // the pose stick drive is only for our own flight: hand the stick back as soon as we are not flying
+                static bool s_poseWas = false;
+                const bool poseNow = flyingNow && !st.menuOpen && (st.freeFlight || ::wb::g_trueFlightActive.load(std::memory_order_relaxed));
+                if (!poseNow && s_poseWas) ::trinity::hooks::g_forceRY.store(INT_MIN, std::memory_order_relaxed);
+                s_poseWas = poseNow;
+            }
 
             if (s_forceLandFrames > 0)
             {

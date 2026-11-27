@@ -58,7 +58,7 @@
  "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).": "空中で Caps Lock 長押しで上昇、Ctrl で下降（コントローラーは RB / RT）。",
  "Flight speed": "飛行速度",
  "True flight (press F or LB + A in the air)": "本格飛行（空中で F または LB + A）",
- "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.": "ジャンプか滑空してから F（コントローラー：LB を押しながら A）で飛行。その場でホバリング。Caps Lock / Ctrl（または RB / RT）で上昇・降下、WASD / 左スティックで操舵、飛行速度で速さを設定。もう一度 F か Space（コントローラーは X）で落下。オンにすると自由飛行と滑空飛行はオフになります。",
+ "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.": "ジャンプしてから F（コントローラー：LB を押しながら A）で飛行 - 地上では何も起きません。ゲーム本来の滑空ポーズで飛びます。Caps Lock / Ctrl（または RB / RT）で上昇・下降、WASD / 左スティックで操作、Shift で高速、飛行速度で速さを調整。もう一度 F かスペース（コントローラーは X）で降下、着地で飛行終了。オンにすると自由飛行と滑空飛行はオフになります。",
  "Glide flight": "滑空飛行",
  "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.": "飛行のように操作できる無制限の滑空：行きたい方向を向くだけ。ジャンプ長押しで上昇、しゃがみで降下。",
  "How fast glide flight moves (1 = normal glide speed).": "滑空飛行の速さ（1 = 通常の滑空速度）。",
@@ -93,7 +93,7 @@
  "One-hit kill": "一撃必殺",
  "Your hits kill normal enemies and bosses in one strike.": "通常の敵もボスも一撃で倒せます。",
  "Damage dealt": "与ダメージ",
- "Multiplier on the damage you deal (1.0 = normal).": "与えるダメージの倍率（1.0 = 通常）。",
+ "Multiplier on the damage you deal (0 = none, 1.0 = normal).": "与えるダメージの倍率（0 = なし、1.0 = 通常）。",
  "Damage taken": "被ダメージ",
  "Multiplier on the damage you take (0 = none, 1.0 = normal).": "受けるダメージの倍率（0 = なし、1.0 = 通常）。",
  "Easy perfect parry": "簡単ジャストガード",
@@ -732,5 +732,9 @@
  "Everyone you've met is already at max trust": "出会った全員の信頼度はすでに最大です",
  "Run": "実行",
  "Hotkey:": "ホットキー：",
- "Settings": "設定"
+ "Settings": "設定",
+ "Classic flight pose (no glide)": "クラシック飛行ポーズ（滑空なし）",
+ "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "真・飛行と自由飛行は空中でゲーム本来の滑空（マントを翼のように広げる）を開き、落下ポーズで浮くのではなく飛びます。旧来の浮遊ポーズにしたい場合（まだ滑空がない場合も）オンにしてください。",
+ "Flight momentum": "飛行の慣性",
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "速度がどれだけ溜まり持続するか（0 = 以前のように即座に発進・停止、1 = 標準、2-3 = 重い）。Shift で速く飛びます。"
 }

@@ -58,7 +58,7 @@
  "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).": "In aria, tieni premuto Bloc Maiusc per salire e Ctrl per scendere (RB / RT sul controller).",
  "Flight speed": "Velocità di volo",
  "True flight (press F or LB + A in the air)": "Volo vero (F o LB + A in aria)",
- "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.": "Salta o plana, poi premi F (controller: tieni LB, premi A) per volare. Resta sospeso sul posto; Bloc Maiusc / Ctrl (o RB / RT) salgono e scendono in picchiata; WASD / stick sinistro per sterzare; Velocità di volo regola il ritmo. Premi di nuovo F o Spazio (X sul controller) per lasciarti cadere. Attivarlo disattiva Volo libero e Volo planato.",
+ "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.": "Salta, poi premi F (controller: tieni LB, premi A) per volare - a terra non succede nulla. Voli nella posa di planata del gioco; Bloc Maiusc / Ctrl (o RB / RT) salgono e scendono; WASD / levetta sinistra sterzano; Shift vola più veloce; Velocità di volo regola il ritmo. Premi di nuovo F o Spazio (X sul controller) per lasciarti cadere; l'atterraggio termina il volo. Attivarlo disattiva Volo libero e Volo planato.",
  "Glide flight": "Volo planato",
  "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.": "Planata illimitata che si guida come il volo: guarda dove vuoi andare. Tieni salto per salire, accovacciati per scendere in picchiata.",
  "How fast glide flight moves (1 = normal glide speed).": "Velocità del volo planato (1 = planata normale).",
@@ -93,7 +93,7 @@
  "One-hit kill": "Uccisione con un colpo",
  "Your hits kill normal enemies and bosses in one strike.": "I tuoi colpi uccidono nemici normali e boss con un solo colpo.",
  "Damage dealt": "Danni inflitti",
- "Multiplier on the damage you deal (1.0 = normal).": "Moltiplicatore dei danni che infliggi (1.0 = normale).",
+ "Multiplier on the damage you deal (0 = none, 1.0 = normal).": "Moltiplicatore dei danni che infliggi (0 = nessuno, 1.0 = normale).",
  "Damage taken": "Danni subiti",
  "Multiplier on the damage you take (0 = none, 1.0 = normal).": "Moltiplicatore dei danni che subisci (0 = nessuno, 1.0 = normale).",
  "Easy perfect parry": "Parata perfetta facile",
@@ -732,5 +732,9 @@
  "Everyone you've met is already at max trust": "Tutti quelli che hai incontrato hanno già la fiducia al massimo",
  "Run": "Esegui",
  "Hotkey:": "Tasto rapido:",
- "Settings": "Impostazioni"
+ "Settings": "Impostazioni",
+ "Classic flight pose (no glide)": "Posa di volo classica (senza planata)",
+ "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "Volo vero e Volo libero aprono la planata del gioco (mantello aperto come ali) quando sei in aria, così voli invece di fluttuare nella posa di caduta. Attivalo per la vecchia posa fluttuante (anche se la tua partita non ha ancora la planata).",
+ "Flight momentum": "Slancio di volo",
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "Quanto la velocità si accumula e continua (0 = partenze e fermate istantanee come prima, 1 = normale, 2-3 = pesante). Shift vola più veloce."
 }

@@ -58,7 +58,7 @@
  "While airborne, hold Caps Lock to rise and Ctrl to sink (RB / RT on a controller).": "В воздухе держите Caps Lock, чтобы подняться, и Ctrl, чтобы снизиться (RB / RT на геймпаде).",
  "Flight speed": "Скорость полёта",
  "True flight (press F or LB + A in the air)": "Настоящий полёт (F или LB + A в воздухе)",
- "Jump or glide, then press F (controller: hold LB, press A) to fly. Hover in place; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Flight speed sets the pace. Press F again or Space (X on a controller) to drop. Turning this on switches Free flight and Glide flight off.": "Прыгните или планируйте, затем нажмите F (геймпад: держите LB, нажмите A), чтобы лететь. Зависание на месте; Caps Lock / Ctrl (или RB / RT) - подъём и пике; WASD / левый стик - направление; скорость задаётся «Скорость полёта». Нажмите F ещё раз или пробел (X на геймпаде), чтобы упасть. Включение отключает свободный полёт и полёт-планирование.",
+ "Jump, then press F (controller: hold LB, press A) to fly - on the ground it does nothing. You fly in the game's own glide pose; Caps Lock / Ctrl (or RB / RT) climb and dive; WASD / left stick steer; Shift flies faster; Flight speed sets the pace. Press F again or Space (X on a controller) to drop; landing ends the flight. Turning this on switches Free flight and Glide flight off.": "Прыгните, затем нажмите F (геймпад: удерживайте LB, нажмите A), чтобы лететь - на земле ничего не происходит. Вы летите в позе планирования из самой игры; Caps Lock / Ctrl (или RB / RT) - подъём и снижение; WASD / левый стик - управление; Shift - быстрее; Скорость полёта задаёт темп. Нажмите F ещё раз или Пробел (X на геймпаде), чтобы упасть; приземление завершает полёт. Включение отключает Свободный полёт и Полёт-планирование.",
  "Glide flight": "Полёт-планирование",
  "Unlimited gliding that steers like flying: look where you want to go. Hold jump to climb, crouch to dive.": "Бесконечное планирование, управляемое как полёт: смотрите, куда хотите лететь. Держите прыжок для подъёма, присед для пике.",
  "How fast glide flight moves (1 = normal glide speed).": "Скорость полёта-планирования (1 = обычная скорость планирования).",
@@ -93,7 +93,7 @@
  "One-hit kill": "Убийство с одного удара",
  "Your hits kill normal enemies and bosses in one strike.": "Ваши удары убивают обычных врагов и боссов с одного раза.",
  "Damage dealt": "Наносимый урон",
- "Multiplier on the damage you deal (1.0 = normal).": "Множитель наносимого вами урона (1.0 = обычно).",
+ "Multiplier on the damage you deal (0 = none, 1.0 = normal).": "Множитель наносимого вами урона (0 = нет, 1.0 = обычно).",
  "Damage taken": "Получаемый урон",
  "Multiplier on the damage you take (0 = none, 1.0 = normal).": "Множитель получаемого урона (0 = нет, 1.0 = обычно).",
  "Easy perfect parry": "Лёгкое идеальное парирование",
@@ -732,5 +732,9 @@
  "Everyone you've met is already at max trust": "У всех знакомых уже максимальное доверие",
  "Run": "Запуск",
  "Hotkey:": "Горячая клавиша:",
- "Settings": "Настройки"
+ "Settings": "Настройки",
+ "Classic flight pose (no glide)": "Классическая поза полёта (без планирования)",
+ "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "Настоящий полёт и Свободный полёт раскрывают в воздухе планирование из самой игры (плащ раскрыт как крылья), так что вы летите, а не парите в позе падения. Включите для старой позы парения (и если в вашей игре ещё нет планирования).",
+ "Flight momentum": "Инерция полёта",
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "Насколько скорость набирается и сохраняется (0 = мгновенный старт и остановка как раньше, 1 = обычно, 2-3 = тяжело). Shift - быстрее."
 }
