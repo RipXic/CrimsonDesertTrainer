@@ -176,6 +176,8 @@ namespace trinity::game
 
         alignas(8) std::atomic<uintptr_t> g_markerPlayer{0};
         std::atomic<uintptr_t> g_playerMoveOwner{0};
+        std::atomic<DWORD>     g_moveHookTid{0};       // thread the player's move update runs on (1.0.6)
+        std::atomic<ULONGLONG> g_moveHookLastMs{0};    // when it last ran
         constexpr uintptr_t    kOff_MoveComp_MoveOwner       = 0x298; // TU 2.00
         constexpr uintptr_t    kOff_MoveComp_MoveOwner_TU201 = 0x2B8; // TU 2.01
         constexpr uintptr_t    kOff_MoveComp_MoveOwner_TU202 = 0x2C0; // TU 2.02.00 (PE 1.0.0.2944)
@@ -2239,6 +2241,8 @@ namespace trinity::game
             // on this). This hook tracks the player's own position, so its
             // moveOwner is the player's proxy.
             g_playerMoveOwner.store(owner, std::memory_order_relaxed);
+            g_moveHookTid.store(GetCurrentThreadId(), std::memory_order_relaxed);
+            g_moveHookLastMs.store(GetTickCount64(), std::memory_order_relaxed);
 
             // Super Jump scales the desired velocity before the integrator
             // reads it (+0xC0).
@@ -2584,6 +2588,9 @@ namespace trinity::game
     {
         return g_flightEngaged.load(std::memory_order_relaxed);
     }
+
+    unsigned long Teleport::MoveHookThread() { return g_moveHookTid.load(std::memory_order_relaxed); }
+    unsigned long long Teleport::MoveHookLastMs() { return g_moveHookLastMs.load(std::memory_order_relaxed); }
 
     uintptr_t Teleport::GetMoveOwner()
     {

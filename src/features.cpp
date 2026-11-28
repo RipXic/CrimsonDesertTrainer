@@ -10,6 +10,7 @@
 #include "trinity/game/inventory.h"
 #include "trinity/game/player.h"
 #include "trinity/game/stat_view.h"
+#include "trinity/game/teleport.h"
 #include <Xinput.h>
 #include <thread>
 #include <fstream>
@@ -77,6 +78,27 @@ json feature_list() {
         arr.push_back(j);
     }
     return ok(arr);
+}
+
+// 1.0.6: a queued Add item normally runs from the player's move update (teleport.cpp). Some players never see it run
+// (Nexus, 1.0.4/1.0.5). The game's update and its window messages run on one thread here (checked: the move hook's
+// thread == the main-tick thread), so a single add that has waited 6 s is also run from the main tick - only when no
+// game commit is in flight, and never when the move hook is known to run on another thread.
+void queued_add_main_tick() {
+    using namespace trinity::game;
+    {   // 1.0.6: start the item catalog early (it builds on a worker thread) so the Items page is ready when opened
+        static ULONGLONG s_catTry = 0; const ULONGLONG now = GetTickCount64();
+        if (now - s_catTry > 2000) { s_catTry = now; Inventory::CatalogReady(); }
+    }
+    const DWORD moveTid = Teleport::MoveHookThread(), mainTid = GetCurrentThreadId();
+    static bool s_told = false;
+    if (!s_told && moveTid) { s_told = true; log("[items] move update thread %lu, main tick thread %lu (%s)", moveTid, mainTid, moveTid == mainTid ? "same" : "different"); }
+    if (moveTid && moveTid != mainTid) return;
+    if (tx_in_flight()) return;
+    static char via[96];
+    const ULONGLONG last = Teleport::MoveHookLastMs();
+    snprintf(via, sizeof via, "main tick; move update last ran %s", !last ? "never" : (GetTickCount64() - last < 1000 ? "<1 s ago" : "over 1 s ago"));
+    Inventory::TickQueuedAddsOnly(6000, via);
 }
 
 void feature_tick() {

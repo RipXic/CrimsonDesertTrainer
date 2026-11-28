@@ -447,7 +447,7 @@ static void draw_spawner() {
         if (ui::primary(busy ? tr("ADDING...") : tr("ADD TO INVENTORY"), -1, S(38))) add_now(it, prot);
         ImGui::EndDisabled();
         // The add runs on the game's own update, which pauses while the game's inventory, map or a menu is open.
-        if (g_add_wait && g_add_since && GetTickCount64() - g_add_since > 2500)
+        if (g_add_wait && g_add_since && GetTickCount64() - g_add_since > 8000)   // 1.0.6: adds go in within ~6 s even in menus
         {
             ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kAmber));
             ImGui::TextWrapped("%s", tr("Waiting for the game - close the game menu or map and the item is added"));

@@ -336,7 +336,7 @@ namespace trinity::game
         // Queued Add Item only, for when Tick() stays gated by the guard's quiet time (a game commit less than
         // tx_cooldown_ms ago, every frame - looting, keep-items, NPC trust in towns). The caller checks that no
         // commit is in flight. Runs only once a single add has waited >= 3 s.
-        static void TickQueuedAddsOnly();
+        static void TickQueuedAddsOnly(unsigned waitMs = 3000, const char* via = "guard quiet time");
 
         // True while a commit or holder-insert transaction is in flight inside
         // the game engine. Other subsystems (Equipment auto-restore, etc.)

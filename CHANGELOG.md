@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.6 beta - 2026-11-28
+Game version 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- Items > Add item could still stay on "ADDING..." for some players. Until now an add only ran inside the game's own
+  movement update; when that update did not run (a game menu or map open, or something else on the PC keeping it from
+  running), the item never arrived. An add that has waited 6 seconds now also goes in through the trainer's second
+  game-thread tick, even while a game menu is open. Reported on Nexus.
+- Opening the Items page the first time froze the game for about a second (longer on slower PCs): the full item list
+  (8,378 items) was built in the middle of a frame. It is now built in the background while the game loads.
+
 ## 1.0.5 beta - 2026-11-28
 Game version 2.06.00 (build 1.0.0.3840).
 

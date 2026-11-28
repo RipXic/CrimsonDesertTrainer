@@ -3473,15 +3473,15 @@ namespace trinity::game
         return g_commitActive.load(std::memory_order_acquire);
     }
 
-    void Inventory::TickQueuedAddsOnly()
+    void Inventory::TickQueuedAddsOnly(unsigned waitMs, const char* via)
     {
         if (g_addState.load(std::memory_order_acquire) != static_cast<int>(AddState::Pending)) return;
         const uint64_t at = g_addQueuedAt.load(std::memory_order_acquire);
-        if (!at || GetTickCount64() - at < 3000 || g_commitActive.load(std::memory_order_acquire)) return;
+        if (!at || GetTickCount64() - at < waitMs || g_commitActive.load(std::memory_order_acquire)) return;
         static std::atomic_flag busy = ATOMIC_FLAG_INIT;
         if (busy.test_and_set(std::memory_order_acquire)) return;
         static ULONGLONG s_logged = 0;
-        if (GetTickCount64() - s_logged > 10000) { s_logged = GetTickCount64(); LOG("inventory: add waited %llu ms behind the guard quiet time - running it now (no commit in flight)", static_cast<unsigned long long>(GetTickCount64() - at)); }
+        if (GetTickCount64() - s_logged > 10000) { s_logged = GetTickCount64(); LOG("inventory: add waited %llu ms (%s) - running it now (no commit in flight)", static_cast<unsigned long long>(GetTickCount64() - at), via); }
         __try { RunPendingAdd(); }
         __finally { busy.clear(std::memory_order_release); }
     }
@@ -4780,13 +4780,13 @@ namespace trinity::game
         // Reuses the snapshot's own Item/Group types, so a catalog category is
         // literally the same structure as an inventory category - same labels,
         // same tab, same icon, same ordering rules.
-        std::vector<Group> g_catalog;
-        bool g_catalogBuilt = false;
+        std::vector<Group> g_catalog;          // written once by the builder thread, read only after g_catState == 2
+        std::atomic<int>   g_catState{0};      // 0 not started, 1 building (worker thread), 2 ready (1.0.6)
         int  g_catalogDiagState = 0;
 
         void BuildCatalog()
         {
-            if (g_catalogBuilt) return;
+            if (g_catState.load(std::memory_order_acquire) != 0) return;
             EnsureTablesResolved();
             if (!g_itemTableGlobal)
             {
@@ -4824,8 +4824,13 @@ namespace trinity::game
             LOG("inventory: catalog table ready - global=%p table=%p rows=%u.",
                 reinterpret_cast<void*>(g_itemTableGlobal), reinterpret_cast<void*>(table),
                 static_cast<unsigned>(count));
-            g_catalogBuilt = true;
-
+            int idle = 0;
+            if (!g_catState.compare_exchange_strong(idle, 1, std::memory_order_acq_rel)) return;
+            // 1.0.6: ~8400 rows take ~0.8 s. Built on a worker thread so the first open of the Items page no longer
+            // freezes the game (it ran on the render thread - Nexus "stops responding when I open the trainer").
+            std::thread([count] {
+            std::vector<Group> catalog;
+            const ULONGLONG t0 = GetTickCount64();
             uint32_t named = 0;
             for (uint32_t row = 0; row < count; ++row)
             {
@@ -4853,7 +4858,7 @@ namespace trinity::game
 
                 const char* catName = GetItemCategoryLabel(it);
                 Group* g = nullptr;
-                for (auto& cand : g_catalog)
+                for (auto& cand : catalog)
                     if (_stricmp(cand.label, catName) == 0) { g = &cand; break; }
                 if (!g)
                 {
@@ -4864,28 +4869,33 @@ namespace trinity::game
                     uint16_t order = 9999;
                     GetCategoryInfoByName(catName, &order, ng.icon, sizeof(ng.icon));
                     ng.cat.order = order;
-                    g_catalog.push_back(std::move(ng));
-                    g = &g_catalog.back();
+                    catalog.push_back(std::move(ng));
+                    g = &catalog.back();
                 }
                 g->items.push_back(it);
             }
 
-            for (auto& g : g_catalog)
+            for (auto& g : catalog)
                 std::sort(g.items.begin(), g.items.end(), [](const Item& a, const Item& b) {
                     return _stricmp(a.name, b.name) < 0;
                 });
             // Category info / game tab order
-            std::sort(g_catalog.begin(), g_catalog.end(), [](const Group& a, const Group& b) {
+            std::sort(catalog.begin(), catalog.end(), [](const Group& a, const Group& b) {
                 if (a.cat.order != b.cat.order) return a.cat.order < b.cat.order;
                 return _stricmp(a.label, b.label) < 0;
             });
-            LOG("inventory: catalog built - named=%u groups=%u.",
-                static_cast<unsigned>(named), static_cast<unsigned>(g_catalog.size()));
+            const size_t groups = catalog.size();
+            g_catalog = std::move(catalog);
+            g_catState.store(2, std::memory_order_release);
+            LOG("inventory: catalog built - named=%u groups=%u in %llu ms (background).",
+                static_cast<unsigned>(named), static_cast<unsigned>(groups), static_cast<unsigned long long>(GetTickCount64() - t0));
+            }).detach();
         }
 
         Group* CatGroupAt(int cat)
         {
             BuildCatalog();
+            if (g_catState.load(std::memory_order_acquire) != 2) return nullptr;
             return (cat >= 0 && cat < static_cast<int>(g_catalog.size())) ? &g_catalog[cat] : nullptr;
         }
     }
@@ -4893,13 +4903,13 @@ namespace trinity::game
     bool Inventory::CatalogReady()
     {
         BuildCatalog();
-        return !g_catalog.empty();
+        return g_catState.load(std::memory_order_acquire) == 2 && !g_catalog.empty();
     }
 
     int Inventory::CatalogCategoryCount()
     {
         BuildCatalog();
-        return static_cast<int>(g_catalog.size());
+        return g_catState.load(std::memory_order_acquire) == 2 ? static_cast<int>(g_catalog.size()) : 0;
     }
 
     const char* Inventory::CatalogCategoryName(int cat)
@@ -4945,6 +4955,7 @@ namespace trinity::game
     {
         if (!key || !key[0]) return 0;
         BuildCatalog();
+        if (g_catState.load(std::memory_order_acquire) == 2)
         for (const auto& g : g_catalog)
         {
             for (const auto& it : g.items)

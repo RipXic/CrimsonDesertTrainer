@@ -25,6 +25,8 @@ namespace trinity::game
 
         // Returns the active player move-owner pointer captured from hkMoveUpdate.
         static uintptr_t GetMoveOwner();
+        static unsigned long MoveHookThread();        // thread of the player's move update (0 = never ran)
+        static unsigned long long MoveHookLastMs();    // GetTickCount64 of its last run
 
         // True on frames where Free Flight is actively driving the player's
         // vertical velocity (a direction is held while airborne). Exposed so the

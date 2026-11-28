@@ -645,6 +645,7 @@ static DWORD WINAPI init_thread(LPVOID) {
     INIT_STEP(features_init());
     add_main_tick(guard_tick);
     add_main_tick(feature_tick);
+    add_main_tick(queued_add_main_tick);   // 1.0.6: second way in for a stuck Add item
     INIT_STEP(panel_init());                    // loads panel.json, registers the panel tick
     skin_preload();                             // 1.0.5: decode the panel images now, not on the first open
     log("Ready (public trainer). Panel hotkey: %s.", panel_key_name().c_str());

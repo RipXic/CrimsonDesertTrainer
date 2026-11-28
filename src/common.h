@@ -205,6 +205,7 @@ json feature_set(const std::string& name, const json& value);
 json feature_list();
 bool feature_on(const std::string& name);
 void feature_tick();
+void queued_add_main_tick();
 void features_init();
 
 // ---- overlay / panel
