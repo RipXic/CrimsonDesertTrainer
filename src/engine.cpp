@@ -21,6 +21,7 @@
 #include "trinity/game/equipment.h"
 #include "trinity/game/friendly.h"
 #include "trinity/hooks/dualsense.h"
+namespace trinity::game { int HitTraceRead(int64_t* delta, uint64_t* src, uint32_t* flags, uint16_t* status, uint64_t* tick, int maxRows, uint64_t* owners, int64_t* outs); }
 #include <map>
 #include <thread>
 #include <map>

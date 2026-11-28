@@ -1,4 +1,4 @@
-Crimson Desert Trainer 1.0.3 beta
+Crimson Desert Trainer 1.0.4 beta
 ================================
 
 Single player only. Personal use. BETA.

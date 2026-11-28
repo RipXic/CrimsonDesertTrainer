@@ -128,37 +128,48 @@ static void cd_disable() {
     g_cd_orig.clear();
 }
 
-// ---- Health regen: the controlled character's HP (stat type 0) climbs toward its maximum (entry +0x18) at a
-// set % of max per second. Writes the same current-HP field (+0x08) god mode pins. Never revives (HP 0 left alone).
+// ---- Health regen: each party character's HP (stat type 0) climbs toward its maximum (entry +0x18) at a set % of
+// max per second. Writes the same current-HP field (+0x08) god mode pins. Never revives (HP 0 left alone).
+// 1.0.4: all tracked party slots, not only slot 0 - on game 2.06 slot 0 stays Kliff after a character switch, so
+// Damiane / Oongka never regenerated (Nexus report).
 static std::atomic<int> g_regen_pct{ 2 };          // % of max HP per second (1..50)
 static ULONGLONG g_regen_last = 0;
-static double g_regen_carry = 0;
-static void regen_tick() {
-    const ULONGLONG now = GetTickCount64();
-    if (now - g_regen_last < 200) return;
-    const double dt = g_regen_last ? (std::min)(1.0, (now - g_regen_last) / 1000.0) : 0.2;
-    g_regen_last = now;
+static double g_regen_carry[3] = {};
+static void regen_one(int slot, uintptr_t owner, double dt) {
     using namespace trinity::game;
-    const uintptr_t owner = Player::GetControlledOwner();
-    if (owner < 0x10000000) return;
+    if (owner < 0x10000000) { g_regen_carry[slot] = 0; return; }
     const StatView v = ReadStatView(owner);
     for (uint32_t i = 0; i < v.count && i < 64; ++i) {
         const uintptr_t e = v.array + i * kSizeof_StatEntry;
         int32_t t = -1; if (!read_as(e + kOff_StatEntry_Type, t) || t != 0) continue;
         int64_t cur = 0, mx = 0;
         if (!read_as(e + kOff_StatEntry_Current, cur) || !read_as(e + kOff_StatEntry_Base, mx)) return;
-        if (cur <= 0 || mx <= 0 || cur >= mx) { g_regen_carry = 0; return; }
-        g_regen_carry += mx * (g_regen_pct.load() / 100.0) * dt;
-        const int64_t add = (int64_t)g_regen_carry; if (add <= 0) return;
-        g_regen_carry -= add;
+        if (cur <= 0 || mx <= 0 || cur >= mx) { g_regen_carry[slot] = 0; return; }
+        g_regen_carry[slot] += mx * (g_regen_pct.load() / 100.0) * dt;
+        const int64_t add = (int64_t)g_regen_carry[slot]; if (add <= 0) return;
+        g_regen_carry[slot] -= add;
         const int64_t nv = (std::min)(mx, cur + add);
         gated_write(e + kOff_StatEntry_Current, &nv, sizeof nv, "feature:hp_regen");
         return;
     }
 }
+static void regen_tick() {
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_regen_last < 200) return;
+    const double dt = g_regen_last ? (std::min)(1.0, (now - g_regen_last) / 1000.0) : 0.2;
+    g_regen_last = now;
+    using namespace trinity::game;
+    uintptr_t seen[3] = {};
+    for (int s = 0; s < 3; ++s) {
+        const uintptr_t owner = s == 0 ? Player::GetControlledOwner() : Player::GetOwner(s);
+        bool dup = false; for (int k = 0; k < s; ++k) dup |= (owner && seen[k] == owner);
+        seen[s] = owner;
+        if (!dup) regen_one(s, owner, dt);
+    }
+}
 static std::string regen_file() { return g_cfg.root + "\\hp_regen.json"; }
 static void regen_load() { std::ifstream f(regen_file()); if (!f) return; try { json j = json::parse(f); g_regen_pct = std::clamp(j.value("pct", 2), 1, 50); } catch (...) {} }
-static bool regen_enable(std::string&) { regen_load(); g_regen_last = 0; g_regen_carry = 0; return true; }
+static bool regen_enable(std::string&) { regen_load(); g_regen_last = 0; for (auto& c : g_regen_carry) c = 0; return true; }
 json feature_regen_rate(const json& a) {
     if (a.contains("pct")) { g_regen_pct = std::clamp((int)a["pct"].get<double>(), 1, 50); std::ofstream f(regen_file(), std::ios::trunc); f << json{ {"pct", g_regen_pct.load()} }.dump(); }
     else regen_load();

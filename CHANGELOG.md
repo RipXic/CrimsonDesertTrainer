@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.4 beta - 2026-11-27
+Game version 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- No fall damage did nothing on game 2.06: the game now reports a landing as damage the character does to itself,
+  which the old check did not recognise. Falls from any height are harmless again. Reported on Nexus.
+- Health regen only healed Kliff. It now heals Damiane and Oongka too (every party character the trainer tracks).
+  It still never revives a fallen character. Reported on Nexus.
+
 ## 1.0.3 beta - 2026-11-27
 Game version 2.06.00 (build 1.0.0.3840).
 

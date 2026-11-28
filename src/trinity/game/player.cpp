@@ -1955,6 +1955,11 @@ namespace trinity::game
             return delta;
         }
 
+        // Dev trace: the last incoming health hits on the player (which flags a fall / a hit carries).
+        struct HitTraceRec { std::atomic<int64_t> delta{0}; std::atomic<uint64_t> owner{0}; std::atomic<int64_t> outDelta{1}; std::atomic<uint64_t> src{0}; std::atomic<uint32_t> flags{0}; std::atomic<uint64_t> tick{0}; std::atomic<uint16_t> status{0}; };
+        HitTraceRec g_hitTrace[32];
+        std::atomic<uint32_t> g_hitTraceIdx{0};
+
         // --- Hook 2: pa_StatApplyDelta (Damage dispatcher - 11 args) --------
         int64_t ApplyClassifiedDamage(void* targetOwner, uint16_t statusId,
                                          int64_t time, int64_t delta, uintptr_t sourceCtx,
@@ -1991,6 +1996,14 @@ namespace trinity::game
             // Legacy enum is only a fallback for existing incoming features. Outgoing
             // amplification requires the native dispatcher ID to resolve successfully.
             const bool isHealth = statusId == (healthStatusKnown ? healthStatus : StatType_Health);
+            if (isPlayerTarget && delta < 0)
+            {
+                auto& r = g_hitTrace[g_hitTraceIdx.fetch_add(1, std::memory_order_relaxed) % 32];
+                r.delta.store(delta, std::memory_order_relaxed); r.src.store(sourceCtx, std::memory_order_relaxed); r.owner.store(owner, std::memory_order_relaxed); r.outDelta.store(1, std::memory_order_relaxed);
+                r.status.store(statusId, std::memory_order_relaxed); r.tick.store(GetTickCount64(), std::memory_order_relaxed);
+                r.flags.store(static_cast<uint8_t>(a6) | (static_cast<uint8_t>(a7) << 8) | (static_cast<uint32_t>(static_cast<uint8_t>(a8)) << 16) |
+                              (static_cast<uint32_t>(static_cast<uint8_t>(a9)) << 24), std::memory_order_relaxed);
+            }
 
             // ---------------------------------------------------------------
             // A. OUTGOING DAMAGE: Player hitting Enemy
@@ -2072,6 +2085,14 @@ namespace trinity::game
                         // Nullify ONLY fall damage and high landing impact (a8=0x13 / 19), NOT enemy magic or hazards!
                         delta = 0;
                     }
+                    else if (st.noFallDamage && isPlayerTarget && a6 == 0 && a7 == 0 && static_cast<uint8_t>(a8) == 7 &&
+                             sourceCtx >= kMinPointer && (sourceCtx == owner || ReadStatView(sourceCtx).root == owner))
+                    {
+                        // Game 2.06 (1.0.0.3840): a landing hit names the falling character itself as the source
+                        // (its owner object; the target is that owner's stat root), flags a6=0 a7=0 a8=7 (a9=10).
+                        // Live capture 2026-11-27, three lethal falls from glide height.
+                        delta = 0;
+                    }
                     else if (st.dmgInMult != 1.0f)
                     {
                         delta = ScaleDamage(delta);
@@ -2102,6 +2123,7 @@ namespace trinity::game
                 }
             }
 
+            if (isPlayerTarget && isHealth) g_hitTrace[(g_hitTraceIdx.load(std::memory_order_relaxed) + 31) % 32].outDelta.store(delta, std::memory_order_relaxed);
             return oDamageApply(targetOwner, statusId, time, delta, sourceCtx, a6, a7, a8, a9, a10, out);
         }
 
@@ -2854,5 +2876,18 @@ namespace trinity::game
         if (g_mountDescLockInit)
             LeaveCriticalSection(&g_mountDescLock);
         return out->actor >= kMinPointer;
+    }
+
+    // Dev: incoming health/stat hits on the player, newest last (fall-damage flag research).
+    int HitTraceRead(int64_t* delta, uint64_t* src, uint32_t* flags, uint16_t* status, uint64_t* tick, int maxRows, uint64_t* owners, int64_t* outs)
+    {
+        const uint32_t end = g_hitTraceIdx.load(std::memory_order_relaxed);
+        int n = 0;
+        for (uint32_t i = (end > 32 ? end - 32 : 0); i < end && n < maxRows; ++i, ++n)
+        {
+            auto& r = g_hitTrace[i % 32];
+            delta[n] = r.delta.load(); src[n] = r.src.load(); if (owners) owners[n] = r.owner.load(); if (outs) outs[n] = r.outDelta.load(); flags[n] = r.flags.load(); status[n] = r.status.load(); tick[n] = r.tick.load();
+        }
+        return n;
     }
 }
