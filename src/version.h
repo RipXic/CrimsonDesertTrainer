@@ -2,6 +2,6 @@
 #pragma once
 #define CT_VER_MAJOR 1
 #define CT_VER_MINOR 0
-#define CT_VER_PATCH 7
-#define CT_VERSION_STR "1.0.7"
+#define CT_VER_PATCH 8
+#define CT_VERSION_STR "1.0.8"
 #define CT_VERSION_LABEL "beta"   // shown after the number ("1.0.0 beta"); empty for a normal release

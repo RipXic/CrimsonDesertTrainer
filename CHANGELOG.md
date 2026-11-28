@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.8 beta - 2026-11-28
+Game version 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- The game crashed when Frame Generation was switched on or off (or changed) in the game's settings while the trainer
+  was running. The trainer's overlay kept a hold on the game's old screen buffers, so the game could not create its new
+  ones. The overlay now only holds them while it draws a frame. Tested with AMD FSR Frame Generation: switching it
+  off and on works with the trainer running.
+
 ## 1.0.7 beta - 2026-11-28
 Game version 2.06.00 (build 1.0.0.3840).
 

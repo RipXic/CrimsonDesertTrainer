@@ -234,14 +234,15 @@ namespace trinity::hooks
         const UINT rtvSize = g_device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
         D3D12_CPU_DESCRIPTOR_HANDLE handle = g_rtvHeap->GetCPUDescriptorHandleForHeapStart();
 
+        // Crimson Bridge 1.0.8: only the RTV slots are set up here. The back buffers themselves are taken per frame in
+        // DrawOverlay and released right after the submit. Holding them between frames kept the old swapchain alive when
+        // the game / Streamline recreated it (Frame Generation toggle): DXGI then refused the new swapchain for the same
+        // window and the game crashed on its null swapchain (Nexus report, CrimsonDesert.exe+0x42F04B6 =
+        // GetCurrentBackBufferIndex after a failed recreate).
+        (void)swapChain;
         for (UINT i = 0; i < g_bufferCount; ++i)
         {
-            ID3D12Resource* buffer = nullptr;
-            if (FAILED(swapChain->GetBuffer(i, IID_PPV_ARGS(&buffer))))
-                return false;
-
-            g_device->CreateRenderTargetView(buffer, nullptr, handle);
-            g_frames[i].renderTarget = buffer;
+            g_frames[i].renderTarget = nullptr;
             g_frames[i].rtvHandle    = handle;
             handle.ptr += rtvSize;
         }
@@ -806,7 +807,7 @@ namespace trinity::hooks
         ImGui::Render();
 
         const UINT idx = swapChain->GetCurrentBackBufferIndex();
-        if (idx >= g_frames.size() || !g_frames[idx].renderTarget)
+        if (idx >= g_frames.size())
         {
             // Live index outran our (just-reconciled) frame array - never index
             // out of bounds. Should not happen after ReconcileSwapChain, but a
@@ -815,6 +816,15 @@ namespace trinity::hooks
             return;
         }
         FrameContext& frame = g_frames[idx];
+        // This frame's back buffer, held only until the submit below (see CreateRenderTargets).
+        ID3D12Resource* backBuffer = nullptr;
+        if (FAILED(swapChain->GetBuffer(idx, IID_PPV_ARGS(&backBuffer))) || !backBuffer)
+        {
+            submitQueue->Release();
+            return;
+        }
+        g_device->CreateRenderTargetView(backBuffer, nullptr, frame.rtvHandle);
+        frame.renderTarget = backBuffer;
 
         if (frame.fenceValue != 0 && g_fence->GetCompletedValue() < frame.fenceValue)
         {
@@ -917,6 +927,7 @@ namespace trinity::hooks
 
         if (FAILED(g_commandList->Close()))
         {
+            frame.renderTarget = nullptr; backBuffer->Release();
             submitQueue->Release();
             return;
         }
@@ -925,6 +936,7 @@ namespace trinity::hooks
         submitQueue->ExecuteCommandLists(1, toExec);
         submitQueue->Signal(g_fence, ++g_fenceValue);
         frame.fenceValue = g_fenceValue;
+        frame.renderTarget = nullptr; backBuffer->Release();   // the swapchain owns it; we keep no reference
         {   // capture bookkeeping: count down the warm-up frames, hand the copy over to the waiting caller
             const int w = g_capWait.load();
             if (w > 0) g_capWait.store(w - 1);
@@ -1205,7 +1217,13 @@ namespace trinity::hooks
         ULONG STDMETHODCALLTYPE Release() override
         {
             const ULONG r = InterlockedDecrement(&m_ref);
-            if (r == 0) { m_inner->Release(); delete this; }
+            if (r == 0)
+            {
+                // The game is done with this swapchain (FG toggle / settings change): let our last overlay submit
+                // retire, and make the next present rebuild against the new one (1.0.8).
+                if (g_imguiReady) { WaitForOverlayIdle(); if (g_swapChain == m_inner) g_swapChain = nullptr; }
+                m_inner->Release(); delete this;
+            }
             return r;
         }
 
