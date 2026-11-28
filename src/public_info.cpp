@@ -6,6 +6,7 @@
 #include "ui_kit.h"
 #include <filesystem>
 #include <fstream>
+#include <share.h>
 #pragma comment(lib, "advapi32.lib")   // GetUserNameA
 
 namespace wb {
@@ -14,7 +15,8 @@ namespace wb {
 // One text file a player can send: versions, which features work on this game version, the loaded mods list and this
 // session's log. The user name and the folders on this PC are removed. Saved in logs\reports\ and copied to the clipboard.
 static std::string read_text(const std::string& path, size_t maxBytes) {
-    FILE* f = nullptr; if (fopen_s(&f, path.c_str(), "rb") || !f) return "(not found)\n";
+    // _fsopen + _SH_DENYNO: the live log is open for writing; fopen_s (share read only) failed on it -> "(not found)"
+    FILE* f = _fsopen(path.c_str(), "rb", _SH_DENYNO); if (!f) return "(not found)\n";
     std::string s; char b[4096]; size_t n;
     while ((n = fread(b, 1, sizeof b, f)) > 0) s.append(b, n);
     fclose(f);
@@ -28,6 +30,49 @@ static void scrub(std::string& s, std::string what, const char* with) {
     std::string low = s; for (auto& c : low) c = (char)tolower((unsigned char)c);
     for (size_t p = 0; (p = low.find(what, p)) != std::string::npos; ) { s.replace(p, what.size(), with); low.replace(p, what.size(), with); p += strlen(with); }
 }
+// 1.0.7: name the mod when another mod has already patched a game function the trainer hooks. The trainer then turns
+// that feature off on its own (the code no longer matches), and players only saw "Not on this version yet" (Nexus
+// report with ~40 ASI mods). Start bytes + RVAs from game 1.0.0.3840 (sig_cache, verified here).
+static std::string module_of(uintptr_t a) {
+    HMODULE m = nullptr;
+    if (!a || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)a, &m) || !m) return "";
+    char path[MAX_PATH] = {}; GetModuleFileNameA(m, path, MAX_PATH);
+    std::string s = path; const size_t sl = s.find_last_of("\\/"); return sl == std::string::npos ? s : s.substr(sl + 1);
+}
+static uintptr_t jump_target(uintptr_t p) {   // E9 rel32 / FF 25 [rip] / mov rax,imm64 + jmp rax
+    uint8_t b[16] = {}; if (!safe_read(p, b, sizeof b)) return 0;
+    if (b[0] == 0xE9) { int32_t r; memcpy(&r, b + 1, 4); return p + 5 + r; }
+    if (b[0] == 0xFF && b[1] == 0x25) { int32_t r; memcpy(&r, b + 2, 4); uintptr_t t = 0; read_as(p + 6 + r, t); return t; }
+    if (b[0] == 0x48 && b[1] == 0xB8 && b[10] == 0xFF && b[11] == 0xE0) { uintptr_t t; memcpy(&t, b + 2, 8); return t; }
+    return 0;
+}
+static std::string foreign_patches() {
+    if (game_build() != 3840 || !game_base()) return "";
+    struct Fn { const char* name; const char* feature; uintptr_t rva; uint8_t start[5]; };
+    static const Fn kFns[] = {
+        { "stat_commit",  "God mode / infinite stamina",            189899680, { 0x66, 0x44, 0x89, 0x4C, 0x24 } },
+        { "damage_apply", "God mode / no fall damage / damage",      27136752, { 0x48, 0x89, 0x5C, 0x24, 0x08 } },
+        { "move_update",  "Flight / super run / super jump / Add item", 74933344, { 0x48, 0x8B, 0xC4, 0x4C, 0x89 } },
+        { "loco_stepper", "Super run / mount speed",                 62228976, { 0x48, 0x8B, 0xC4, 0x48, 0x89 } },
+    };
+    const std::string self = module_of((uintptr_t)&foreign_patches);
+    std::string out;
+    for (const Fn& f : kFns) {
+        const uintptr_t p = game_base() + f.rva; uint8_t b[5] = {};
+        if (!safe_read(p, b, sizeof b) || memcmp(b, f.start, sizeof b) == 0) continue;   // untouched
+        uintptr_t t = jump_target(p); std::string who;
+        for (int hop = 0; hop < 4 && t; ++hop) {   // relays (MinHook-style) sit in memory that belongs to no module
+            who = module_of(t); if (!who.empty()) break;
+            t = jump_target(t);
+        }
+        if (who == self) continue;   // the trainer's own hook
+        char bytes[24]; snprintf(bytes, sizeof bytes, "%02X %02X %02X %02X %02X", b[0], b[1], b[2], b[3], b[4]);
+        out += std::string("  ") + f.feature + " (" + f.name + "): changed by " + (who.empty() ? std::string("another mod (unknown file)") : who)
+             + "  [start bytes " + bytes + "]\r\n";
+    }
+    return out;
+}
+
 static std::string g_reportMsg;
 static void make_report() {
     std::string r = "Crimson Desert Trainer report\r\n=============================\r\n";
@@ -36,7 +81,15 @@ static void make_report() {
     json st = heal_call("heal.status", json::object()).value("data", json::object());
     r += "\r\nFeatures on this game version:\r\n";
     if (!st.value("needed", false)) r += "  every feature available (game version verified)\r\n";
-    for (auto& f : st.value("features", json::array())) r += "  " + f.value("state", std::string()) + " - " + f.value("feature", std::string()) + "\r\n";
+    for (auto& f : st.value("features", json::array())) {
+        r += "  " + f.value("state", std::string()) + " - " + f.value("feature", std::string()) + "\r\n";
+        if (f.value("state", std::string()) == "Not on this version yet" && f.contains("reasons") && f["reasons"].is_array())
+            for (auto& why : f["reasons"]) if (why.is_string()) r += "      why: " + why.get<std::string>() + "\r\n";
+    }
+    {   // 1.0.7: another mod already changed code the trainer needs
+        const std::string fp = foreign_patches();
+        r += "\r\nGame code changed by other mods:\r\n" + (fp.empty() ? std::string("  none found\r\n") : fp);
+    }
     r += "\r\nloaded_mods.log:\r\n" + read_text(g_cfg.root + "\\loaded_mods.log", 8000);
     r += "\r\ntrainer.log:\r\n" + read_text(g_cfg.root + (WB_PUBLIC ? "\\trainer.log" : "\\bridge.log"), 200000);
     // remove who and where: user name, profile folder, the game / trainer folders

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.7 beta - 2026-11-28
+Game version 2.06.00 (build 1.0.0.3840).
+
+### Other
+- Trainer reports now say WHY a feature shows "Not on this version yet", and list game code that another mod has
+  already changed (with the mod's file name). When another mod patches the same game function the trainer needs, the
+  trainer switches that feature off to stay safe - with a long list of ASI mods this can turn off God mode, flight or
+  super run. The report now shows which mod it is, so you can move that one mod out and test again.
+- Trainer reports now include the trainer log. Before, the report always said "trainer.log: (not found)" because the
+  log is open while the game runs.
+
 ## 1.0.6 beta - 2026-11-28
 Game version 2.06.00 (build 1.0.0.3840).
 
