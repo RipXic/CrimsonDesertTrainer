@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.9 beta - 2026-11-28
+Game version 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- Items page: item pictures were missing (dark slots with a "?" or only the name) since 1.0.6. The item list is built
+  in the background while the game loads, and it could finish before the game had loaded the icon names. It now waits
+  for them.
+
 ## 1.0.8 beta - 2026-11-28
 Game version 2.06.00 (build 1.0.0.3840).
 

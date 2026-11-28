@@ -34,6 +34,7 @@ namespace wb { void guard_tx_enter(); void guard_tx_leave(); }   // Crimson Brid
 #include "../core/state.h"
 #include "../core/version_detect.h"
 namespace wb { uintptr_t tls_realm_flag(); }   // Crimson Bridge: src/heal.cpp
+namespace wb { bool tbl_ready(const char* name); }   // Crimson Bridge: src/tables.cpp (1.0.9 catalog waits for icon names)
 
 namespace wb { bool custom_loc_text(uintptr_t provider, char* out, size_t n); }   // Crimson Bridge custom_item.cpp
 namespace trinity::game
@@ -4818,6 +4819,18 @@ namespace trinity::game
                              reinterpret_cast<void*>(table), static_cast<unsigned>(count),
                              static_cast<unsigned long long>(kOff_ItemTable_Count));
                     g_catalogDiagState = 3;
+                }
+                return;
+            }
+            // 1.0.9: on lazy-table games the icon names (stringinfo) and categories (itemgroupinfo) load in the
+            // background too. The 1.0.6 early worker build could finish first -> every item had no icon ("?" / black
+            // slots, Nexus reports). Wait until both are fully in; the main tick retries every 2 s.
+            if (!::wb::tbl_ready("stringinfo") || !::wb::tbl_ready("itemgroupinfo") || !::wb::tbl_ready("iteminfo"))
+            {
+                if (g_catalogDiagState != 4)
+                {
+                    LOG("inventory: catalog waits for the icon / category tables to finish loading.");
+                    g_catalogDiagState = 4;
                 }
                 return;
             }
