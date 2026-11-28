@@ -4683,6 +4683,7 @@ namespace trinity::game
         // a whole batch at once, and the game thread drains it a few per Tick, so
         // hundreds of engine allocations never land in one frame. The counts latch
         // when the queue empties, for the UI to report a summary.
+        bool CommitAddSafe(uint16_t typeId, int64_t qty);   // below: CommitAdd behind an SEH guard
         std::mutex               g_bulkMutex;
         std::vector<AddRequest>  g_bulkQueue; // guarded by g_bulkMutex
         std::atomic<int>         g_bulkTotal{0};
@@ -4706,7 +4707,7 @@ namespace trinity::game
                     req = g_bulkQueue.back(); // order is irrelevant; pop the cheap end
                     g_bulkQueue.pop_back();
                 }
-                if (CommitAdd(req.typeId, req.qty))
+                if (CommitAddSafe(req.typeId, req.qty))
                     g_bulkAdded.fetch_add(1, std::memory_order_relaxed);
                 else
                     g_bulkFailed.fetch_add(1, std::memory_order_relaxed);
@@ -4715,6 +4716,19 @@ namespace trinity::game
             std::lock_guard<std::mutex> lk(g_bulkMutex);
             if (g_bulkQueue.empty())
                 g_bulkActive.store(false, std::memory_order_release); // done; counts latch
+        }
+
+        // A fault inside the engine add must still end as Failed: before 1.0.3 it
+        // unwound past the state store and the UI sat on "Adding..." for good.
+        bool CommitAddSafe(uint16_t typeId, int64_t qty)
+        {
+            __try { return CommitAdd(typeId, qty); }
+            __except (EXCEPTION_EXECUTE_HANDLER)
+            {
+                LOG_WARN("inventory: add item %u x%lld - fault inside the game's add (code 0x%08X)",
+                         typeId, static_cast<long long>(qty), GetExceptionCode());
+                return false;
+            }
         }
 
         // Runs on the GAME thread, from Tick().
@@ -4732,7 +4746,7 @@ namespace trinity::game
 
             for (const auto& req : toProcess)
             {
-                const bool ok = CommitAdd(req.typeId, req.qty);
+                const bool ok = CommitAddSafe(req.typeId, req.qty);
                 g_addState.store(static_cast<int>(ok ? Inventory::AddState::Added : Inventory::AddState::Failed),
                                  std::memory_order_release);
             }

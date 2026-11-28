@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.3 beta - 2026-11-27
+Game version 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- Items > Add item could look stuck on "ADDING..." with nothing in your inventory. The add runs on the game's own
+  update, which pauses while the game's inventory, map or another menu is open - the item was only added after the
+  menu closed. The page now says so ("Waiting for the game - close the game menu or map and the item is added").
+  Reported on Nexus.
+- An add that fails inside the game now ends as "Item was not added" instead of staying on "ADDING..." for good.
+
 ## 1.0.2 beta - 2026-11-27
 Game version 2.06.00 (build 1.0.0.3840).
 

@@ -299,13 +299,14 @@ static int g_ccat = -1, g_csel_cat = -1, g_csel = -1;
 static char g_cat_filter[64] = {};
 static long long g_add_qty = 1;
 static bool g_add_wait = false;
+static ULONGLONG g_add_since = 0;   // when the pending single add was queued
 static bool g_add_multi = false, g_bulk_wait = false, g_add_list = false;
 static std::set<uint16_t> g_add_marked;
 
 static void add_now(const Inventory::ItemInfo& it, bool prot) {
     if (prot && !ImGui::GetIO().KeyShift) { toast("Quest / key item - hold Shift to add it anyway"); return; }
     guard_note_feature("items:add");
-    if (Inventory::AddItem(it.typeId, g_add_qty)) g_add_wait = true; else toast("Could not queue that item");
+    if (Inventory::AddItem(it.typeId, g_add_qty)) { g_add_wait = true; g_add_since = GetTickCount64(); } else toast("Could not queue that item");
 }
 
 static void draw_spawner() {
@@ -445,6 +446,13 @@ static void draw_spawner() {
         ImGui::BeginDisabled(busy);
         if (ui::primary(busy ? tr("ADDING...") : tr("ADD TO INVENTORY"), -1, S(38))) add_now(it, prot);
         ImGui::EndDisabled();
+        // The add runs on the game's own update, which pauses while the game's inventory, map or a menu is open.
+        if (g_add_wait && g_add_since && GetTickCount64() - g_add_since > 2500)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::rgbv(ui::kAmber));
+            ImGui::TextWrapped("%s", tr("Waiting for the game - close the game menu or map and the item is added"));
+            ImGui::PopStyleColor();
+        }
         const bool fav = g_fav.count(it.typeId) > 0;
         if (ui::ghost(fav ? tr("* Saved to favorites") : tr("Save to favorites"), -1)) fav_toggle(it.typeId);
     } else { ui::label(tr("Item")); ImGui::TextDisabled("%s", tr("Select an item to preview it. The red Add button adds it straight away.")); }

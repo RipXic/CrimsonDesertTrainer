@@ -736,5 +736,6 @@
  "Classic flight pose (no glide)": "Pose de vol classique (sans plané)",
  "True flight and Free flight open the game's own glide (cloak spread like wings) once you are in the air, so you fly instead of floating in the falling pose. Turn this on for the old floating pose (also if your game has no glide yet).": "Le vrai vol et le vol libre ouvrent le vol plané du jeu (cape déployée comme des ailes) une fois en l'air, pour voler au lieu de flotter dans la pose de chute. Activez ceci pour l'ancienne pose flottante (aussi si votre partie n'a pas encore le vol plané).",
  "Flight momentum": "Élan de vol",
- "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "Combien la vitesse s'accumule et se prolonge (0 = départs et arrêts instantanés comme avant, 1 = normal, 2-3 = lourd). Maj vole plus vite."
+ "How much speed builds up and carries on (0 = instant starts and stops like before, 1 = normal, 2-3 = heavy). Shift flies faster.": "Combien la vitesse s'accumule et se prolonge (0 = départs et arrêts instantanés comme avant, 1 = normal, 2-3 = lourd). Maj vole plus vite.",
+ "Waiting for the game - close the game menu or map and the item is added": "En attente du jeu - fermez le menu du jeu ou la carte et l'objet sera ajouté"
 }
