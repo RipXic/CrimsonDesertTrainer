@@ -49,6 +49,14 @@ void guard_tx_leave() { g_last_leave_tsc.store(__rdtsc(), std::memory_order_rele
 static bool (*g_ext_tx)() = nullptr;
 void guard_set_external_tx(bool (*fn)()) { g_ext_tx = fn; }
 
+std::string guard_summary() {   // one line for the trainer report
+    char b[200]; snprintf(b, sizeof b, "commits seen %llu, commit running %d, quiet time %d ms, in quiet time now %d",
+        (unsigned long long)g_commit_count.load(), g_depth.load() > 0 ? 1 : 0, g_cfg.tx_cooldown_ms, tx_active() ? 1 : 0);
+    return b;
+}
+bool tx_in_flight() {   // a watched game commit is running right now (no cooldown)
+    return g_depth.load(std::memory_order_acquire) > 0 || (g_ext_tx && g_ext_tx());
+}
 bool tx_active() {
     if (g_depth.load(std::memory_order_acquire) > 0) return true;
     if (g_ext_tx && g_ext_tx()) return true;

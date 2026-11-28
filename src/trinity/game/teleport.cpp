@@ -18,7 +18,7 @@ namespace wb { extern std::atomic<bool> g_autoParry, g_autoEvade, g_autoCounter,
 #include <climits>
 namespace trinity::hooks { extern std::atomic<int> g_forceRY; }   // xinput_hook.cpp: glide pose stick
 namespace wb { void guard_tx_enter(); void guard_tx_leave(); }   // Crimson Bridge guard
-namespace wb { bool tx_active(); void keep_items_tick(); void snap_aim_tick(); void trust_tick(); }   // Crimson Bridge 298648703 guard
+namespace wb { bool tx_active(); bool tx_in_flight(); void keep_items_tick(); void snap_aim_tick(); void trust_tick(); }   // Crimson Bridge 298648703 guard
 #include "../core/tick_metrics.h"
 
 #include <Windows.h>
@@ -2316,6 +2316,7 @@ namespace trinity::game
             // Game Speed - held/retried on the game thread, not the render one.
             tickStart = core::TickMetrics::Now();
             if (!::wb::tx_active()) Inventory::Tick();   // guard gate
+            else if (!::wb::tx_in_flight()) Inventory::TickQueuedAddsOnly();   // 1.0.5: a long-waiting add is not starved by back-to-back commits
             if (!::wb::tx_active()) ::wb::keep_items_tick();   // Crimson Bridge: items don't decrease
             ::wb::snap_aim_tick();   // Crimson Bridge: bow snap aim (camera yaw/pitch only)
             if (!::wb::tx_active()) ::wb::trust_tick();   // Crimson Bridge: max trust request

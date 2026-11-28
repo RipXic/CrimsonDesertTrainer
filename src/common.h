@@ -106,6 +106,7 @@ json sigs_cmd_test(const json& a);                  // try a pattern without sav
 json sigs_cmd_resolve(const json& a);               // re-resolve all
 std::string game_build_id();
 const std::string& game_version();   // "1.0.0.3527" (game_build_id up to '|'), cached
+const std::string& game_version_label();   // "2.06.00 (build 1.0.0.3840)" for builds we know, else the build
 int game_build();                    // last part of the version (3527), 0 if unknown
 uintptr_t itemdef_shift();           // ItemInfo fields from _occupiedEquipSlotDataList (+0xF0 on 3446..3479) on: +8 on exe 3527+
 // ---- self-heal (heal.cpp): on a game build that was not ported by hand, verify read-only at start what still matches
@@ -174,6 +175,8 @@ void bp_install();
 
 // ---- guard (guard.cpp) - error 298648703 prevention, write gate, journal, save backups
 void guard_init();
+std::string guard_summary();                        // commit counters for the trainer report
+bool tx_in_flight();                                // a game commit is running right now (tx_active minus the quiet time)
 bool tx_active();                                   // a game commit is in flight (or just finished)
 bool gated_write(uintptr_t addr, const void* data, size_t n, const std::string& who); // write now, or queue until safe
 void guard_tick();

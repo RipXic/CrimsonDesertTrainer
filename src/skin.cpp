@@ -21,6 +21,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <mutex>
+#include <thread>
 
 namespace wb {
 namespace {
@@ -35,8 +37,13 @@ std::vector<ID3D12Resource*> g_keep;      // upload buffers (freed at shutdown)
 std::vector<ID3D12Resource*> g_old;       // replaced textures (the GPU may still read them this frame): freed at shutdown
 std::unordered_map<std::string, Tex> g_tex;
 IWICImagingFactory* g_wic = nullptr;
+std::mutex g_wicMx;   // decode_png runs on the render thread and on the preload thread (1.0.5)
+struct Decoded { std::vector<uint8_t> px; UINT w = 0, h = 0; };
+std::mutex g_preMx;
+std::unordered_map<std::string, Decoded> g_pre;   // PNGs decoded in the background, waiting for their GPU upload
 
 bool decode_png(const std::wstring& path, std::vector<uint8_t>& px, UINT& w, UINT& h) {
+    std::lock_guard<std::mutex> lk(g_wicMx);
     if (!g_wic) {
         CoInitializeEx(nullptr, COINIT_MULTITHREADED);   // RPC_E_CHANGED_MODE is fine: WIC works in either apartment
         if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&g_wic)))) return false;
@@ -95,6 +102,7 @@ const Tex* get(const std::string& name) {
     if (it != g_tex.end()) {
         Tex& t = it->second;
         if (now - t.checked < 1500) return t.ok ? &t : nullptr;
+        return t.ok ? &t : nullptr;            // players never re-cut the art: no file checks while the panel is open
         t.checked = now;                       // re-cut art (tools\make_skin_crimson.py) is picked up without a restart
         const FILETIME m = mtime_of(wp);
         if (CompareFileTime(&m, &t.mt) == 0) return t.ok ? &t : nullptr;
@@ -104,7 +112,12 @@ const Tex* get(const std::string& name) {
     Tex& t = g_tex[name];   // a miss is cached too (re-checked by file time)
     t.checked = now; t.mt = mtime_of(wp);
     std::vector<uint8_t> px; UINT w = 0, h = 0;
-    if (decode_png(wp, px, w, h) && upload(w, h, px.data(), t)) return &t;
+    {
+        std::lock_guard<std::mutex> lk(g_preMx);
+        auto pre = g_pre.find(name);
+        if (pre != g_pre.end()) { px.swap(pre->second.px); w = pre->second.w; h = pre->second.h; g_pre.erase(pre); }
+    }
+    if ((!px.empty() || decode_png(wp, px, w, h)) && upload(w, h, px.data(), t)) return &t;
     log("[skin] could not load %s%s", p.c_str(), g_next >= g_end ? " (skin texture slots used up - restart the game)" : "");
     return nullptr;
 }
@@ -114,6 +127,26 @@ void quad(ImDrawList* dl, const Tex& t, float x0, float y0, float x1, float y1, 
     dl->AddImage(t.id, ImVec2(x0, y0), ImVec2(x1, y1), ImVec2(u0 / t.w, v0 / t.h), ImVec2(u1 / t.w, v1 / t.h), tint);
 }
 } // namespace
+
+// 1.0.5: decode every skin PNG on a worker thread once the trainer is ready, so the first panel open only uploads
+// (decoding ~30 PNGs on the render thread froze the game for ~0.8 s here, seconds on slower PCs - Nexus report).
+void skin_preload() {
+    static bool started = false; if (started) return; started = true;
+    std::thread([] {
+        const ULONGLONG t0 = GetTickCount64(); int n = 0;
+        const std::string dir = g_cfg.root + "\\skin\\";
+        WIN32_FIND_DATAA fd{}; HANDLE h = FindFirstFileA((dir + "*.png").c_str(), &fd);
+        if (h == INVALID_HANDLE_VALUE) return;
+        do {
+            std::string name = fd.cFileName; name = name.substr(0, name.size() - 4);
+            const std::string p = dir + fd.cFileName; const std::wstring wp(p.begin(), p.end());
+            Decoded d;
+            if (decode_png(wp, d.px, d.w, d.h)) { std::lock_guard<std::mutex> lk(g_preMx); g_pre.emplace(name, std::move(d)); ++n; }
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+        log("[skin] %d panel images decoded in the background in %llu ms", n, (unsigned long long)(GetTickCount64() - t0));
+    }).detach();
+}
 
 void skin_init(ID3D12Device* device, ID3D12DescriptorHeap* heap, unsigned inc, unsigned firstSlot, unsigned endSlot) {
     g_dev = device; g_heap = heap; g_inc = inc; g_next = firstSlot; g_end = endSlot;

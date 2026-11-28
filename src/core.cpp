@@ -3,6 +3,7 @@
 // Derived from the RipXic trainer core.
 #define _CRT_RAND_S
 #include "common.h"
+#include "skin.h"
 #include <tlhelp32.h>
 #include <psapi.h>
 #include <cstdarg>
@@ -645,6 +646,7 @@ static DWORD WINAPI init_thread(LPVOID) {
     add_main_tick(guard_tick);
     add_main_tick(feature_tick);
     INIT_STEP(panel_init());                    // loads panel.json, registers the panel tick
+    skin_preload();                             // 1.0.5: decode the panel images now, not on the first open
     log("Ready (public trainer). Panel hotkey: %s.", panel_key_name().c_str());
     host_attach_panel();             // after a reload: the host keeps showing 'Reloading...' until now
     if (!host_api()) std::thread([] {   // once per game start: tell the player the trainer is there, once they are in the world

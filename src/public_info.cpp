@@ -31,7 +31,8 @@ static void scrub(std::string& s, std::string what, const char* with) {
 static std::string g_reportMsg;
 static void make_report() {
     std::string r = "Crimson Desert Trainer report\r\n=============================\r\n";
-    r += std::string("Trainer ") + kVersion + "\r\nGame " + game_build_id() + "\r\n";
+    r += std::string("Trainer ") + kVersion + "\r\nGame " + game_version_label() + "  [" + game_build_id() + "]\r\n";
+    r += "Guard: " + guard_summary() + "\r\n";
     json st = heal_call("heal.status", json::object()).value("data", json::object());
     r += "\r\nFeatures on this game version:\r\n";
     if (!st.value("needed", false)) r += "  every feature available (game version verified)\r\n";
@@ -65,7 +66,7 @@ static void make_report() {
 std::string panel_key_name();       // panel.cpp
 void draw_public_info() {
     ImGui::TextUnformatted(tr("Crimson Desert Trainer (beta)"));
-    ImGui::TextDisabled(tr("Trainer %s  -  game %s"), kVersion, game_version().c_str());
+    ImGui::TextDisabled(tr("Trainer %s  -  game %s"), kVersion, game_version_label().c_str());
     ImGui::Dummy(ImVec2(0, 6));
     ImGui::TextWrapped("%s", tr_msg(panel_key_name() + " opens and closes this window. Your saves are backed up automatically (Guard page).").c_str());
     ImGui::Dummy(ImVec2(0, 6));

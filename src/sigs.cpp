@@ -59,6 +59,19 @@ const std::string& game_version() {
     static std::string v; if (v.empty()) { const std::string id = game_build_id(); v = id.substr(0, id.find('|')); }
     return v;
 }
+// The exe's file version (1.0.0.xxxx) is not the version the game shows ("GameVersion : 2.06.00" on the title
+// screen); players read "1.0.0.3840" as "1.0". Known builds get the game's own number next to the build.
+const std::string& game_version_label() {
+    static std::string l;
+    if (l.empty()) {
+        static const std::pair<int, const char*> kKnown[] = { {2474, "1.18.02"}, {2625, "2.00.00"}, {2658, "2.00.01"}, {2692, "2.00.02"},
+                                                             {2760, "2.01.00"}, {2944, "2.03.00"}, {3840, "2.06.00"} };
+        const int b = game_build();
+        for (auto& k : kKnown) if (k.first == b) { l = std::string(k.second) + " (build " + game_version() + ")"; break; }
+        if (l.empty()) l = "build " + game_version();
+    }
+    return l;
+}
 int game_build() {
     static int b = -1; if (b < 0) { const std::string& v = game_version(); const size_t d = v.rfind('.'); b = d == std::string::npos ? 0 : atoi(v.c_str() + d + 1); }
     return b;

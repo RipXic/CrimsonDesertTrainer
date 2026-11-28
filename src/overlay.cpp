@@ -196,6 +196,7 @@ static void load_fonts(float k, bool basic = false) {
     // many letters (Chinese) at a large UI scale gets a wide atlas; if it still does not fit, its letters are left out
     // (they show as ?) rather than the font upload failing and the overlay shutting down.
     if (any) io.Fonts->TexDesiredWidth = 8192;
+    const ULONGLONG fontT0 = GetTickCount64();
     bool built = io.Fonts->Build();
     int tw = 0, th = 0; unsigned char* px = nullptr;
     if (built) io.Fonts->GetTexDataAsAlpha8(&px, &tw, &th);
@@ -203,7 +204,7 @@ static void load_fonts(float k, bool basic = false) {
         log("[lang] font atlas for '%s' does not fit (%dx%d, built %d) - using the basic letters only", lang_code().c_str(), tw, th, built ? 1 : 0);
         load_fonts(k, true);
         return;
-    } else log("[overlay] fonts built: atlas %dx%d%s", tw, th, any ? " (with language letters)" : "");
+    } else log("[overlay] fonts built: atlas %dx%d%s in %llu ms", tw, th, any ? " (with language letters)" : "", (unsigned long long)(GetTickCount64() - fontT0));
     files.clear(); files.shrink_to_fit();
 }
 
@@ -434,7 +435,13 @@ static bool draw_active_panel(bool* vis) {
         ImGui::End();
         return true;
     }
-    panel_draw(vis);
+    {   // timing of the slow panel frames (first open loads textures / catalogs) for trainer reports
+        static int s_slowLogged = 0; LARGE_INTEGER f0, f1, fq; QueryPerformanceCounter(&f0);
+        panel_draw(vis);
+        QueryPerformanceCounter(&f1); QueryPerformanceFrequency(&fq);
+        const double ms = (double)(f1.QuadPart - f0.QuadPart) * 1000.0 / (double)fq.QuadPart;
+        if (ms > 250.0 && s_slowLogged < 10) { ++s_slowLogged; log("[overlay] slow panel frame: %.0f ms", ms); }
+    }
     return true;
 }
 bool WantsDraw() { return g_state.menuOpen || wb::toasts_live(); }
@@ -576,7 +583,13 @@ static void client_draw(bool* vis) {
     g_font_skin = h->font(3); g_font_skin_big = h->font(4);
     trinity::g_state.menuOpen = true;
     if (lang_apply_pending()) log("[lang] reloaded copy: texts switched; letters the running fonts lack need a game restart");
-    panel_draw(vis);
+    {   // timing of the slow panel frames (first open loads textures / catalogs) for trainer reports
+        static int s_slowLogged = 0; LARGE_INTEGER f0, f1, fq; QueryPerformanceCounter(&f0);
+        panel_draw(vis);
+        QueryPerformanceCounter(&f1); QueryPerformanceFrequency(&fq);
+        const double ms = (double)(f1.QuadPart - f0.QuadPart) * 1000.0 / (double)fq.QuadPart;
+        if (ms > 250.0 && s_slowLogged < 10) { ++s_slowLogged; log("[overlay] slow panel frame: %.0f ms", ms); }
+    }
 }
 
 bool host_connect() {

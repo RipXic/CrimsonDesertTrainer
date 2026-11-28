@@ -605,7 +605,7 @@ static void draw_home_tab() {
     ImGui::BulletText("%s", tr("Hover any option to see what it does."));
     ImGui::PopStyleColor(); ImGui::PopTextWrapPos();
     ImGui::Dummy(ImVec2(0, S(10))); ui::gold_rule(.25f);
-    if (PUB_LOOK) ImGui::TextDisabled(tr("Crimson Desert Trainer %s   |   game %s"), kVersion, game_version().c_str());
+    if (PUB_LOOK) ImGui::TextDisabled(tr("Crimson Desert Trainer %s   |   game %s"), kVersion, game_version_label().c_str());
     else ImGui::TextDisabled("Crimson Bridge - build %s   |   Crimson Desert %s", __DATE__, game_version().c_str());
 }
 static void draw_favorites_tab() {

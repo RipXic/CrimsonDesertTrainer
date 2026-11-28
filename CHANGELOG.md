@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.5 beta - 2026-11-28
+Game version 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- Items > Add item could stay on "ADDING..." even in the open world. The trainer waits for a short quiet moment
+  between the game's own inventory / equipment / trust saves before it adds anything, and while looting, with
+  "Items don't decrease" or in busy towns that moment never came. An add that has waited 3 seconds now goes in as
+  soon as no save is actually running. Reported on Nexus.
+- The trainer showed the game as "1.0.0.3840" (the exe's file version), which reads like game 1.0. It now shows
+  "game 2.06.00 (build 1.0.0.3840)". Reported on Nexus.
+
+- The first time you opened the trainer, the game froze for a moment while it loaded the painted panel images
+  (about 0.8 s here, longer on slower PCs). They now load in the background at startup, and the panel no longer checks
+  those files on disk while it is open (a possible cause of stutter on slow disks). Reported on Nexus.
+
+### Other
+- Trainer reports now include the game version, the save-guard counters and how long the panel took to open, so
+  stutter and freeze reports can be tracked down.
+
 ## 1.0.4 beta - 2026-11-27
 Game version 2.06.00 (build 1.0.0.3840).
 

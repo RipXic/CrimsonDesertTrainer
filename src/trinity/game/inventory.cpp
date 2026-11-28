@@ -3252,6 +3252,8 @@ namespace trinity::game
     namespace
     {
         void RunPendingAdd(); // defined below, with the add-item path
+        extern std::atomic<int> g_addState;          // defined below, with the add-item path
+        extern std::atomic<uint64_t> g_addQueuedAt;
 
         struct TrackedItemState
         {
@@ -3469,6 +3471,19 @@ namespace trinity::game
     bool Inventory::IsTransactionActive()
     {
         return g_commitActive.load(std::memory_order_acquire);
+    }
+
+    void Inventory::TickQueuedAddsOnly()
+    {
+        if (g_addState.load(std::memory_order_acquire) != static_cast<int>(AddState::Pending)) return;
+        const uint64_t at = g_addQueuedAt.load(std::memory_order_acquire);
+        if (!at || GetTickCount64() - at < 3000 || g_commitActive.load(std::memory_order_acquire)) return;
+        static std::atomic_flag busy = ATOMIC_FLAG_INIT;
+        if (busy.test_and_set(std::memory_order_acquire)) return;
+        static ULONGLONG s_logged = 0;
+        if (GetTickCount64() - s_logged > 10000) { s_logged = GetTickCount64(); LOG("inventory: add waited %llu ms behind the guard quiet time - running it now (no commit in flight)", static_cast<unsigned long long>(GetTickCount64() - at)); }
+        __try { RunPendingAdd(); }
+        __finally { busy.clear(std::memory_order_release); }
     }
 
     void Inventory::Tick()
@@ -4508,6 +4523,7 @@ namespace trinity::game
         std::mutex              g_singleAddMutex;
         std::vector<AddRequest> g_singleAddQueue;
         std::atomic<int>        g_addState{0}; // mirrors Inventory::AddState
+        std::atomic<uint64_t>   g_addQueuedAt{0};
 
         // The one add, on the GAME thread: resolves both holders, allocates one
         // shared instance id from the authority, and stamps the item into
@@ -5563,6 +5579,7 @@ namespace trinity::game
             g_singleAddQueue.push_back({ typeId, qty });
         }
         g_addState.store(static_cast<int>(AddState::Pending), std::memory_order_release);
+        g_addQueuedAt.store(GetTickCount64(), std::memory_order_release);
         return true;
     }
 

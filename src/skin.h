@@ -8,6 +8,7 @@ struct ID3D12GraphicsCommandList;
 
 namespace wb {
 // dx12_hook (host): the skin gets the SRV slots [firstSlot, endSlot) of the overlay heap (item icons keep the rest).
+void skin_preload();   // decode the panel PNGs on a worker thread (call once the trainer is ready)
 void skin_init(ID3D12Device* device, ID3D12DescriptorHeap* heap, unsigned inc, unsigned firstSlot, unsigned endSlot);
 void skin_record_uploads(ID3D12GraphicsCommandList* list);   // before ImGui's draws, same command list
 void skin_shutdown();
