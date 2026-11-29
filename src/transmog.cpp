@@ -872,7 +872,9 @@ void pdb_diag(uint16_t tag, bool unpop, int tn, uintptr_t cont, uint32_t before,
 // caller holds g_m: wanted wrappers per slot tag from g_live + what is worn; hook on while the feature is ready
 void pws_update() {
     if (tm_stopped() || !pws_ready()) return;
-    TagW nw[kMaxTags];
+    // zeroed incl. padding: g_want is compared with memcmp below - uninitialised padding made every call "changed",
+    // which logged "[transmog] pws targets" every 2 s and re-armed the diagnostics (seen 2026-11-29)
+    TagW nw[kMaxTags]; memset(static_cast<void*>(nw), 0, sizeof nw);
     for (int s2 = 0; s2 < kNumSlots; ++s2) {
         const Worn* w = worn_for(kSlots[s2].equip); if (!w || w->key.empty()) continue;
         auto it = g_live.find(w->key); if (it == g_live.end() || it->second.mode != "item") continue;
@@ -1562,7 +1564,7 @@ void transmog_game_tick() {   // game thread (nexus_tick inside hkMoveUpdate): l
 }
 
 void transmog_init() {
-    return;   // 1.0.2: Appearance / transmog is hidden in the public build - no worker, no look-swap hooks
+    // 1.0.11: Appearance page is public (was hidden 1.0.1 - 1.0.10). The old game-style F9 page stays dev-only.
     if (g_started.exchange(true)) return;
     { std::lock_guard<std::recursive_mutex> lk(g_m); load_cfg(); }
     std::thread([] {

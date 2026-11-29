@@ -1474,6 +1474,10 @@
         }
       ],
       "settings": true
+    },
+    {
+      "name": "Appearance",
+      "sections": []
     }
   ]
 }

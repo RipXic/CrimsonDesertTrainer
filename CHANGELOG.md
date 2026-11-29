@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.11 beta - 2026-11-29
+Game version 2.06.00 (build 1.0.0.3840).
+
+### New
+- **Appearance page** (hidden since 1.0.1, now finished): change how each worn piece looks.
+  - LOOK: pick any other item's look for the slot from an icon grid with search. Your item keeps its own stats.
+    "Own look" goes back to the item's real look. Looks made for other bodies can be shown with a checkbox.
+  - COLOR: dye the piece with the game's own dye system. Colors stay in your save.
+  - Outfits: save the looks of all slots as an outfit and put it on again later.
+  - "Hide" a piece does not work on this game version yet; the button stays greyed out until it does.
+
 ## 1.0.10 beta - 2026-11-29
 Game version 2.06.00 (build 1.0.0.3840).
 
