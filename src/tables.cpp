@@ -10,7 +10,7 @@
 //   1. find each table by its loader name ("iteminfo") at runtime: loader -> its GetRow copy -> the global the game's
 //      callers pass as the table (mov rcx,[rip+X]; call GetRow) - no addresses per game version;
 //   2. load every row of a table the trainer asks for through the game's own GetRow (game thread, a few hundred per tick),
-//      and keep them PINNED (expiry = max, refreshed every 2 s - each game access resets it to now + 30 s);
+//      and keep them PINNED (expiry = max, refreshed a slice per frame - each game access resets it to now + 30 s);
 //   3. hand FindTableGlobal a compatible table (count at +8, row pointers at +0x58), so the existing row code works;
 //      the row's name holder moved from row+0 to the slot: tbl_key_field(row).
 // Field offsets inside rows moved too: heal_fo() (heal.cpp) translates the trainer's 3479 offsets by field name.
@@ -47,6 +47,16 @@ uint64_t g_scanMs = 0;
 std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((unsigned char)c); return s; }
 
 bool rd(uintptr_t a, void* o, size_t n) { return safe_read(a, o, n); }
+
+// Zeroed memory from the TOP of the address space for the compat tables. Trinity treats every pointer below 0x10000000 as
+// invalid (kMinPointer); up to 1.0.9 these came from the CRT heap, which sits below that line in some sessions - then the
+// CharacterInfo check rejected the table, the controlled character was never identified ("no native character identity")
+// and auto parry / auto counter never fired (Discord + RipXic's test, 2026-11-29). Never freed, like before.
+void* hi_alloc(size_t n) {
+    void* p = VirtualAlloc(nullptr, n, MEM_RESERVE | MEM_COMMIT | MEM_TOP_DOWN, PAGE_READWRITE);
+    if (p && reinterpret_cast<uintptr_t>(p) < 0x10000000) { VirtualFree(p, 0, MEM_RELEASE); p = nullptr; }
+    return p;
+}
 template <class T> T rv(uintptr_t a) { T v{}; rd(a, &v, sizeof v); return v; }
 
 void scan() {
@@ -142,11 +152,29 @@ uintptr_t call_getrow(uintptr_t fn, uintptr_t tobj, uint32_t i) {
     __try { return reinterpret_cast<GetRow_t>(fn)(tobj, i); } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
 
+// Re-pin rows [from, to) of one table with plain memory access inside one __try. Until 1.0.9 every row of every pinned
+// table (~84,000) was re-pinned every 2 s on the game thread with two ReadProcessMemory calls per row plus
+// VirtualProtect + WriteProcessMemory where the game had reset the expiry: a 50-60 ms hitch every 2 s (measured), the
+// "stutter every 2 seconds" reports on Nexus and Discord. Rows the game dropped and reloaded are reported in mv.
+struct Moved { uint32_t i; uintptr_t r; };
+int pin_rows(uintptr_t s0, const uintptr_t* rows, uint32_t from, uint32_t to, Moved* mv, int maxMv, int* nMv) {
+    *nMv = 0; int pinned = 0;
+    __try {
+        for (uint32_t i = from; i < to; ++i) {
+            if (!rows[i]) continue;
+            volatile uint64_t* slot = reinterpret_cast<volatile uint64_t*>(s0 + 0x30ull * i);
+            const uint64_t r = slot[4];                       // +0x20 row (0 = not loaded)
+            if (!r) continue;
+            if (r != rows[i] && *nMv < maxMv) mv[(*nMv)++] = { i, (uintptr_t)r };
+            if (slot[5] != ~0ull) { slot[5] = ~0ull; ++pinned; }   // +0x28 expiry
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+    return pinned;
+}
+
 // game thread: load the wanted tables a few hundred rows at a time, then keep them pinned
 void tick() {
     if (g_state != 1) return;
-    static ULONGLONG lastPin = 0;
-    const ULONGLONG now = GetTickCount64();
     LARGE_INTEGER f, a, c; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&a);
     const LONGLONG budget = f.QuadPart / 500;   // 2 ms per frame for loading
     std::lock_guard<std::mutex> lk(g_m);
@@ -156,7 +184,8 @@ void tick() {
         if (!t.count) {
             const uint32_t cnt = rv<uint32_t>(to + 0x20); if (!cnt || cnt > 200000) continue;
             *reinterpret_cast<uintptr_t*>(t.fake) = rv<uintptr_t>(to);   // the real manager's vtable: RTTI class checks keep working
-            t.count = cnt; t.rows = new uintptr_t[cnt](); *reinterpret_cast<uintptr_t**>(t.fake + 0x58) = t.rows;
+            t.rows = static_cast<uintptr_t*>(hi_alloc(sizeof(uintptr_t) * cnt)); if (!t.rows) continue;
+            t.count = cnt; *reinterpret_cast<uintptr_t**>(t.fake + 0x58) = t.rows;
         }
         while (t.next < t.count) {
             const uint32_t i = t.next; const uintptr_t s = slot_of(to, i);
@@ -173,21 +202,24 @@ void tick() {
         *reinterpret_cast<uint32_t*>(t.fake + 8) = t.count; t.done = true;
         log("[tables] %s: %u rows loaded and pinned (%u failed)", t.name.c_str(), t.count, t.failed);
     }
-    if (now - lastPin < 2000) return;
-    lastPin = now;
-    for (auto& kv : g_tbl) {   // re-pin: every game access resets the expiry to now + 30 s
-        LazyTbl& t = *kv.second; if (!t.done) continue;
-        const uintptr_t to = table_obj(t); if (!to) continue;
-        const uintptr_t s0 = rv<uintptr_t>(to + 0x18); if (!s0) continue;
-        for (uint32_t i = 0; i < t.count; ++i) {
-            if (!t.rows[i]) continue;
-            const uintptr_t s = s0 + 0x30ull * i; uintptr_t r = 0;
-            if (!rd(s + 0x20, &r, 8)) break;
-            if (r != t.rows[i]) {   // dropped and reloaded by the game (before we pinned it): follow the new row
-                if (r) { g_rowSlot.erase(t.rows[i]); t.rows[i] = r; g_rowSlot[r] = s; ++t.reloaded; } else continue;
-            }
-            uint64_t e = 0; if (rd(s + 0x28, &e, 8) && e != ~0ull) { const uint64_t pin = ~0ull; safe_write(s + 0x28, &pin, 8); }
+    // re-pin a small slice every frame (every game access resets the expiry to now + 30 s): 1024 rows per frame, so a
+    // full pass over ~84,000 rows takes about 1.5 s at 60 FPS and stays far inside the 30 s even at low frame rates
+    static size_t pinTbl = 0; static uint32_t pinRow = 0;
+    uint32_t left = 1024;
+    for (size_t guard = 0; guard <= g_tbl.size() && left; ++guard) {
+        if (pinTbl >= g_tbl.size()) { pinTbl = 0; pinRow = 0; }
+        LazyTbl& t = *std::next(g_tbl.begin(), (ptrdiff_t)pinTbl)->second;
+        const uintptr_t to = t.done ? table_obj(t) : 0;
+        const uintptr_t s0 = to ? rv<uintptr_t>(to + 0x18) : 0;
+        if (!s0 || pinRow >= t.count) { ++pinTbl; pinRow = 0; continue; }
+        const uint32_t end = std::min<uint32_t>(t.count, pinRow + left);
+        Moved mv[64]; int nmv = 0;
+        pin_rows(s0, t.rows, pinRow, end, mv, 64, &nmv);
+        for (int k = 0; k < nmv; ++k) {   // dropped and reloaded by the game (before we pinned it): follow the new row
+            g_rowSlot.erase(t.rows[mv[k].i]); t.rows[mv[k].i] = mv[k].r; g_rowSlot[mv[k].r] = s0 + 0x30ull * mv[k].i; ++t.reloaded;
         }
+        left -= end - pinRow; pinRow = end;
+        if (pinRow >= t.count) { ++pinTbl; pinRow = 0; }
     }
 }
 
@@ -217,7 +249,7 @@ uintptr_t tbl_compat_global(const char* name) {
     LazyTbl* tp = find_tbl(lower(name)); if (!tp) return 0;
     LazyTbl& t = *tp;
     if (!t.fake) {
-        t.fake = new uint8_t[0x1000]();   // heap, not VirtualAlloc: Trinity rejects addresses below 0x10000000 and VirtualAlloc can return low ones
+        t.fake = static_cast<uint8_t*>(hi_alloc(0x1000));   // top of the address space: Trinity rejects pointers below 0x10000000
         if (!t.fake) return 0;
         t.fakeHolder = reinterpret_cast<uintptr_t>(t.fake) + 0x800;
         *reinterpret_cast<uintptr_t*>(t.fakeHolder) = reinterpret_cast<uintptr_t>(t.fake);

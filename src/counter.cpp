@@ -168,7 +168,7 @@ static void worker() {
         const bool blk = g_autoBlock.load(), ctr = g_autoCounter.load();
         if ((!blk && !ctr) || now - j.at > 900 || overlay_visible() || !game_foreground()) { st_dropped.fetch_add(1); continue; }
         for (auto& s : g_slots) if (s.aid.load() == j.aid) s.forceUntil = now + 520;   // keep this attacker's guard check true while we press
-        if (g_ctrFace.load()) { g_faceAid = j.aid; g_faceUntil = now + 200; Sleep(30); }   // turn toward it for a couple of frames first
+        if (g_ctrFace.load() && game_build() < 3840) { g_faceAid = j.aid; g_faceUntil = now + 200; Sleep(30); }   // turn toward it for a couple of frames first
         st_lastAid = j.aid; st_fired.fetch_add(1);
         if (blk) tap2(VK_RBUTTON, 220);
         if (ctr) { if (blk) Sleep(120); tap2(g_counterVk.load(), 60); }
@@ -235,7 +235,9 @@ bool counter_eval(uintptr_t mgr, uint8_t isGuard, uint8_t result) {
             // force: while we are pressing for this attacker, its guard check counts as a perfect-guard moment
             if (me && isGuard && !result && blk && now < s->forceUntil.load()) { force = true; st_forced.fetch_add(1, std::memory_order_relaxed); }
             // face: turn the player's root toward this attacker while the worker asks for it
-            if (me && pa && g_ctrFace.load(std::memory_order_relaxed) && aid == g_faceAid.load() && now < g_faceUntil.load()) {
+            // 1.0.10: off on game 1.0.0.3840+ - the quaternion offsets are from 3479, and writing them on 2.06 sometimes
+            // teleported the player into the sky / far away (RipXic's test 2026-11-29). Back once re-verified.
+            if (me && pa && game_build() < 3840 && g_ctrFace.load(std::memory_order_relaxed) && aid == g_faceAid.load() && now < g_faceUntil.load()) {
                 const int qi = g_faceQ.load();
                 P3 ap, pp; float cur[4];
                 if (qi >= 0 && actor_pos(att, ap) && actor_pos(pa, pp) && read_quat(pa, kQuatOff[qi], cur)) {

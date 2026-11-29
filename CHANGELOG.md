@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.10 beta - 2026-11-29
+Game version 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- Short stutter every 2 seconds, on every PC (most noticeable with high frame rates and Frame Generation). To keep
+  the game data it reads loaded, the trainer refreshed about 84,000 table entries every 2 seconds in one go on the
+  game's own thread (about 50 ms each time). It now refreshes a small part every frame. Reported on Nexus and Discord.
+- Auto parry and auto counter did nothing in some sessions, and the log repeated "controlled body has no native
+  character identity". Depending on where Windows placed some of the trainer's memory, the trainer could not tell which
+  character you play, so no attack counted as aimed at you. Fixed. Reported on Discord.
+- Auto counter could teleport you into the sky or far away on the ground. "Counter: turn to face the attacker" is
+  switched off on this game version until it is fixed; auto counter works without it.
+
 ## 1.0.9 beta - 2026-11-28
 Game version 2.06.00 (build 1.0.0.3840).
 
