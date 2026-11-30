@@ -37,7 +37,9 @@ constexpr uintptr_t kProxyOffs[3] = { 0x2C0, 0x2B8, 0x298 };   // comp -> proxy 
 constexpr uintptr_t kProxyKey = 0x190, kProxyPos = 0x90, kProxyDv = 0xC0, kActorKey = 0x60;
 
 // ---- config (module-local; superRun / mults / sprint / mountSpeed are engine fields)
-std::atomic<bool> g_diag{true}, g_mountRiddenOnly{false};
+// 1.0.12: the 2 s "[speed]" window log is a dev diagnostic - off in the public build (a log write every 2 s while
+// super run / mount speed is on)
+std::atomic<bool> g_diag{false}, g_mountRiddenOnly{false};
 std::atomic<int> g_diagMs{2000};
 std::atomic<float> g_rideXZ{1.2f}, g_rideY{3.0f};
 

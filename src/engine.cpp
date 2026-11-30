@@ -73,15 +73,27 @@ void just_record(uintptr_t mgr, uintptr_t ret, int guard, int result, bool playe
 } std::atomic<int> g_justWhich{-1};
 std::atomic<unsigned> g_justCalls[2]{}, g_justPlayer[2]{}, g_justForced[2]{};
 
-static void tap(int vk, int holdMs) {
+std::atomic<int> g_blockVk{VK_RBUTTON};   // 1.0.12: Settings > Combat keys (block key the game uses; Discord: block not on right-click)
+// press + release one key or mouse button (keyboard keys by scan code too, so games reading scan codes see it)
+void send_vk_tap(int vk, int holdMs) {
     INPUT in[2] = {};
-    if (vk == VK_LBUTTON || vk == VK_RBUTTON) {
+    if (vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON || vk == VK_XBUTTON1 || vk == VK_XBUTTON2) {
         in[0].type = in[1].type = INPUT_MOUSE;
-        in[0].mi.dwFlags = vk == VK_LBUTTON ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_RIGHTDOWN;
-        in[1].mi.dwFlags = vk == VK_LBUTTON ? MOUSEEVENTF_LEFTUP : MOUSEEVENTF_RIGHTUP;
-    } else { in[0].type = in[1].type = INPUT_KEYBOARD; in[0].ki.wVk = in[1].ki.wVk = (WORD)vk; in[1].ki.dwFlags = KEYEVENTF_KEYUP; }
+        switch (vk) {
+        case VK_LBUTTON: in[0].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;   in[1].mi.dwFlags = MOUSEEVENTF_LEFTUP; break;
+        case VK_RBUTTON: in[0].mi.dwFlags = MOUSEEVENTF_RIGHTDOWN;  in[1].mi.dwFlags = MOUSEEVENTF_RIGHTUP; break;
+        case VK_MBUTTON: in[0].mi.dwFlags = MOUSEEVENTF_MIDDLEDOWN; in[1].mi.dwFlags = MOUSEEVENTF_MIDDLEUP; break;
+        default: in[0].mi.dwFlags = MOUSEEVENTF_XDOWN; in[1].mi.dwFlags = MOUSEEVENTF_XUP;
+                 in[0].mi.mouseData = in[1].mi.mouseData = vk == VK_XBUTTON1 ? XBUTTON1 : XBUTTON2; break;
+        }
+    } else {
+        in[0].type = in[1].type = INPUT_KEYBOARD; in[0].ki.wVk = in[1].ki.wVk = (WORD)vk;
+        in[0].ki.wScan = in[1].ki.wScan = (WORD)MapVirtualKeyA(vk, MAPVK_VK_TO_VSC);
+        in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    }
     SendInput(1, &in[0], sizeof(INPUT)); Sleep(holdMs); SendInput(1, &in[1], sizeof(INPUT));
 }
+static void tap(int vk, int holdMs) { send_vk_tap(vk, holdMs); }
 std::atomic<unsigned> g_justAutoFires{0};
 // An attacker's perfect-guard moment just opened (called from the evaluator hook, game thread - never block here).
 void just_window_open() {
@@ -95,7 +107,7 @@ void just_window_open() {
     if (pid != GetCurrentProcessId()) return;
     last = now; g_justAutoFires.fetch_add(1);
     std::thread([blk, ctr]() {
-        if (blk) tap(VK_RBUTTON, 220);              // guard inside the window = perfect parry
+        if (blk) tap(g_blockVk.load(), 220);        // guard inside the window = perfect parry
         if (ctr) { if (blk) Sleep(120); tap(g_counterVk.load(), 60); }   // attack: counter (or parry thrust after the parry)
     }).detach();
 }
@@ -107,18 +119,7 @@ void auto_counter_fire() {
     if (now - last.load() < 450) return;
     last = now;
     int vk = g_counterVk.load();
-    std::thread([vk]() {
-        Sleep(180);
-        INPUT in[2] = {};
-        if (vk == VK_LBUTTON || vk == VK_RBUTTON) {
-            in[0].type = in[1].type = INPUT_MOUSE;
-            in[0].mi.dwFlags = vk == VK_LBUTTON ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_RIGHTDOWN;
-            in[1].mi.dwFlags = vk == VK_LBUTTON ? MOUSEEVENTF_LEFTUP : MOUSEEVENTF_RIGHTUP;
-        } else {
-            in[0].type = in[1].type = INPUT_KEYBOARD; in[0].ki.wVk = in[1].ki.wVk = (WORD)vk; in[1].ki.dwFlags = KEYEVENTF_KEYUP;
-        }
-        SendInput(1, &in[0], sizeof(INPUT)); Sleep(50); SendInput(1, &in[1], sizeof(INPUT));
-    }).detach();
+    std::thread([vk]() { Sleep(180); send_vk_tap(vk, 50); }).detach();
 }
 
 // ------------------------------------------------------------------ State reflection
@@ -160,7 +161,7 @@ static void build_fields() {
     g_fields["glideSpeed"] = { FT::AF, &g_glideSpeed }; g_fields["glideLift"] = { FT::AF, &g_glideLift };
     g_fields["counterMeOnly"] = { FT::AB, &g_ctrMeOnly }; g_fields["counterFace"] = { FT::AB, &g_ctrFace }; g_fields["counterUnblock"] = { FT::AB, &g_ctrUnblock };
     g_fields["counterGapMs"] = { FT::AI, &g_ctrGapMs }; g_fields["counterCooldownMs"] = { FT::AI, &g_ctrCooldownMs };
-    g_fields["counterVk"] = { FT::AI, &g_counterVk }; g_fields["trueFlight"] = { FT::AB, &g_trueFlight }; g_fields["autoBlock"] = { FT::AB, &g_autoBlock };
+    g_fields["counterVk"] = { FT::AI, &g_counterVk }; g_fields["blockVk"] = { FT::AI, &g_blockVk }; g_fields["trueFlight"] = { FT::AB, &g_trueFlight }; g_fields["autoBlock"] = { FT::AB, &g_autoBlock };
 #undef FB
 #undef FF
 #undef FI

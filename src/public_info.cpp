@@ -47,18 +47,20 @@ static uintptr_t jump_target(uintptr_t p) {   // E9 rel32 / FF 25 [rip] / mov ra
     return 0;
 }
 static std::string foreign_patches() {
-    if (game_build() != 3840 || !game_base()) return "";
-    struct Fn { const char* name; const char* feature; uintptr_t rva; uint8_t start[5]; };
+    const int gb = game_build();
+    if ((gb != 3840 && gb != 3850) || !game_base()) return "";
+    // rva on 3840 / on 3850 (2.06.01: same start bytes, from the 3850 sig_cache)
+    struct Fn { const char* name; const char* feature; uintptr_t rva3840, rva3850; uint8_t start[5]; };
     static const Fn kFns[] = {
-        { "stat_commit",  "God mode / infinite stamina",            189899680, { 0x66, 0x44, 0x89, 0x4C, 0x24 } },
-        { "damage_apply", "God mode / no fall damage / damage",      27136752, { 0x48, 0x89, 0x5C, 0x24, 0x08 } },
-        { "move_update",  "Flight / super run / super jump / Add item", 74933344, { 0x48, 0x8B, 0xC4, 0x4C, 0x89 } },
-        { "loco_stepper", "Super run / mount speed",                 62228976, { 0x48, 0x8B, 0xC4, 0x48, 0x89 } },
+        { "stat_commit",  "God mode / infinite stamina",            189899680, 194963536, { 0x66, 0x44, 0x89, 0x4C, 0x24 } },
+        { "damage_apply", "God mode / no fall damage / damage",      27136752,  27136480, { 0x48, 0x89, 0x5C, 0x24, 0x08 } },
+        { "move_update",  "Flight / super run / super jump / Add item", 74933344, 74933104, { 0x48, 0x8B, 0xC4, 0x4C, 0x89 } },
+        { "loco_stepper", "Super run / mount speed",                 62228976,  62228720, { 0x48, 0x8B, 0xC4, 0x48, 0x89 } },
     };
     const std::string self = module_of((uintptr_t)&foreign_patches);
     std::string out;
     for (const Fn& f : kFns) {
-        const uintptr_t p = game_base() + f.rva; uint8_t b[5] = {};
+        const uintptr_t p = game_base() + (gb == 3850 ? f.rva3850 : f.rva3840); uint8_t b[5] = {};
         if (!safe_read(p, b, sizeof b) || memcmp(b, f.start, sizeof b) == 0) continue;   // untouched
         uintptr_t t = jump_target(p); std::string who;
         for (int hop = 0; hop < 4 && t; ++hop) {   // relays (MinHook-style) sit in memory that belongs to no module

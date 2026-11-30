@@ -80,6 +80,7 @@ std::vector<std::string> log_tail(size_t n) {
 }
 
 // ------------------------------------------------------------------ config
+extern std::atomic<int> g_blockVk, g_counterVk;   // engine.cpp: keys auto parry / auto counter press
 void load_config() {
     std::ifstream f(g_cfg.root + "\\config.json");
     if (!f) { save_config(); return; }
@@ -87,6 +88,10 @@ void load_config() {
         json j = json::parse(f);
         g_cfg.port = j.value("port", g_cfg.port);
         g_cfg.toggle_key = j.value("toggle_key", g_cfg.toggle_key);
+        g_cfg.pad_combo = j.value("pad_combo", g_cfg.pad_combo); if (g_cfg.pad_combo < 0 || g_cfg.pad_combo > 3) g_cfg.pad_combo = 0;
+        g_cfg.block_vk = j.value("block_vk", g_cfg.block_vk); if (g_cfg.block_vk < 1 || g_cfg.block_vk > 254) g_cfg.block_vk = VK_RBUTTON;
+        g_cfg.attack_vk = j.value("attack_vk", g_cfg.attack_vk); if (g_cfg.attack_vk < 1 || g_cfg.attack_vk > 254) g_cfg.attack_vk = VK_LBUTTON;
+        g_blockVk = g_cfg.block_vk; g_counterVk = g_cfg.attack_vk;
         g_cfg.allow_raw = j.value("allow_raw", g_cfg.allow_raw);
         g_cfg.lock_input = j.value("lock_input", g_cfg.lock_input);
         g_cfg.backup_minutes = j.value("backup_minutes", g_cfg.backup_minutes);
@@ -98,7 +103,7 @@ void load_config() {
 }
 
 void save_config() {
-    json j = { {"port", g_cfg.port}, {"toggle_key", g_cfg.toggle_key}, {"allow_raw", g_cfg.allow_raw},
+    json j = { {"port", g_cfg.port}, {"toggle_key", g_cfg.toggle_key}, {"pad_combo", g_cfg.pad_combo}, {"block_vk", g_cfg.block_vk}, {"attack_vk", g_cfg.attack_vk}, {"allow_raw", g_cfg.allow_raw},
                {"lock_input", g_cfg.lock_input}, {"backup_minutes", g_cfg.backup_minutes}, {"tx_cooldown_ms", g_cfg.tx_cooldown_ms}, {"language", g_cfg.language} };
     std::ofstream f(g_cfg.root + "\\config.json");
     f << j.dump(2);

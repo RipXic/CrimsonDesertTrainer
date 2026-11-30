@@ -402,7 +402,10 @@ bool PollMenuToggle() {
     XINPUT_STATE xs{};
     if (hooks::XInputReadReal(0, &xs) == ERROR_SUCCESS) {
         const WORD b = xs.Gamepad.wButtons;
-        const bool chord = (b & XINPUT_GAMEPAD_LEFT_SHOULDER) && (b & XINPUT_GAMEPAD_DPAD_DOWN);
+        // Settings > Panel key > Controller (1.0.12): 0 LB + D-pad Down, 1 LB + RB + D-pad Down, 2 Back + D-pad Down, 3 off
+        const int pc = wb::g_cfg.pad_combo;
+        const bool down = (b & XINPUT_GAMEPAD_DPAD_DOWN) != 0, lb = (b & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0, rb = (b & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0;
+        const bool chord = pc == 0 ? (lb && down) : pc == 1 ? (lb && rb && down) : pc == 2 ? ((b & XINPUT_GAMEPAD_BACK) && down) : false;
         const bool start = State::Get().menuOpen && (b & XINPUT_GAMEPAD_START);
         const bool pad = chord || start;
         if (pad && !padWas) edge = true;
@@ -485,9 +488,19 @@ static void panel_mouse(bool opened_now) {
 // LT/RT tweak values slow/fast, LB/RB switch tabs (panel.cpp reads GamepadL1/R1). Released cleanly on close.
 static void feed_gamepad(bool active) {
     ImGuiIO& io = ImGui::GetIO();
-    static bool fed = false;
+    static bool fed = false, wasActive = false, held = false;
     XINPUT_STATE xs{};
-    const bool have = active && hooks::XInputReadReal(0, &xs) == ERROR_SUCCESS;
+    bool have = active && hooks::XInputReadReal(0, &xs) == ERROR_SUCCESS;
+    // 1.0.12 (Nexus, kaph33n): buttons still held from the fight (block, lock-on, attack...) when the panel opens must
+    // not click through the menu. After opening, the pad reaches the panel only once everything has been let go.
+    if (active && !wasActive) held = true;
+    wasActive = active;
+    if (held && have) {
+        const XINPUT_GAMEPAD& g = xs.Gamepad;
+        const bool any = g.wButtons || g.bLeftTrigger > 30 || g.bRightTrigger > 30 || g.sThumbLX > 8000 || g.sThumbLX < -8000 ||
+                         g.sThumbLY > 8000 || g.sThumbLY < -8000 || g.sThumbRX > 8000 || g.sThumbRX < -8000 || g.sThumbRY > 8000 || g.sThumbRY < -8000;
+        if (any) ZeroMemory(&xs.Gamepad, sizeof xs.Gamepad); else held = false;
+    }
     if (!have && !fed) return;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
     if (have) io.BackendFlags |= ImGuiBackendFlags_HasGamepad;

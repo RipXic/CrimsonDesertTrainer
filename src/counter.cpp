@@ -29,8 +29,9 @@
 
 namespace wb {
 extern std::atomic<bool> g_autoBlock, g_autoCounter;
-extern std::atomic<int> g_counterVk;
+extern std::atomic<int> g_counterVk, g_blockVk;
 extern std::atomic<uintptr_t> g_justClient[3];
+void send_vk_tap(int vk, int holdMs);   // engine.cpp
 
 std::atomic<bool> g_ctrMeOnly{true}, g_ctrFace{true}, g_ctrUnblock{false};
 std::atomic<int> g_ctrGapMs{280}, g_ctrCooldownMs{450};
@@ -143,15 +144,7 @@ static std::mutex g_qMtx; static std::condition_variable g_qCv; static std::dequ
 static std::atomic<bool> g_workerUp{false}, g_stop{false};
 static std::atomic<uint32_t> g_faceAid{0}; static std::atomic<ULONGLONG> g_faceUntil{0};
 
-static void tap2(int vk, int holdMs) {
-    INPUT in[2] = {};
-    if (vk == VK_LBUTTON || vk == VK_RBUTTON) {
-        in[0].type = in[1].type = INPUT_MOUSE;
-        in[0].mi.dwFlags = vk == VK_LBUTTON ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_RIGHTDOWN;
-        in[1].mi.dwFlags = vk == VK_LBUTTON ? MOUSEEVENTF_LEFTUP : MOUSEEVENTF_RIGHTUP;
-    } else { in[0].type = in[1].type = INPUT_KEYBOARD; in[0].ki.wVk = in[1].ki.wVk = (WORD)vk; in[1].ki.dwFlags = KEYEVENTF_KEYUP; }
-    SendInput(1, &in[0], sizeof(INPUT)); Sleep(holdMs); SendInput(1, &in[1], sizeof(INPUT));
-}
+static void tap2(int vk, int holdMs) { send_vk_tap(vk, holdMs); }
 static bool game_foreground() { DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid); return pid == GetCurrentProcessId(); }
 
 static void worker() {
@@ -170,7 +163,7 @@ static void worker() {
         for (auto& s : g_slots) if (s.aid.load() == j.aid) s.forceUntil = now + 520;   // keep this attacker's guard check true while we press
         if (g_ctrFace.load() && game_build() < 3840) { g_faceAid = j.aid; g_faceUntil = now + 200; Sleep(30); }   // turn toward it for a couple of frames first
         st_lastAid = j.aid; st_fired.fetch_add(1);
-        if (blk) tap2(VK_RBUTTON, 220);
+        if (blk) tap2(g_blockVk.load(), 220);
         if (ctr) { if (blk) Sleep(120); tap2(g_counterVk.load(), 60); }
         g_faceUntil = 0;
         int gap = g_ctrGapMs.load(); if (gap < 100) gap = 100; if (gap > 1500) gap = 1500;

@@ -35,6 +35,9 @@ struct Config {
     std::string root;              // folder holding the DLL, config, panel, captures
     int port = 47831;              // dev link (127.0.0.1 only). Wolcen uses 47830.
     int toggle_key = VK_INSERT;    // panel hotkey
+    int pad_combo = 0;             // controller combo: 0 LB + D-pad Down, 1 LB + RB + D-pad Down, 2 Back + D-pad Down, 3 off
+    int block_vk = VK_RBUTTON;     // auto parry presses this (the game's block key)
+    int attack_vk = VK_LBUTTON;    // auto counter presses this (the game's attack key)
     bool allow_raw = false;        // FN.CALL / MEM.WRITE / BP / PATCH - the user's switch in config.json
     bool lock_input = true;        // game gets no mouse/keyboard while the panel is open
     int  backup_minutes = 20;      // periodic save backups (0 = only on attach)

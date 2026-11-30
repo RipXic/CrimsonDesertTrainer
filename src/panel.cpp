@@ -1002,6 +1002,44 @@ static void draw_item(Item& it) {
 }
 
 // Info page: language (lang\<code>.json) and the key that opens the panel. Both are saved in config.json.
+extern std::atomic<int> g_blockVk, g_counterVk;   // engine.cpp
+// name of any key or mouse button ("Right mouse button", "F", "Space"...)
+static std::string vk_name(int vk) {
+    switch (vk) {
+    case VK_LBUTTON: return tr("Left mouse button");   case VK_RBUTTON: return tr("Right mouse button");
+    case VK_MBUTTON: return tr("Middle mouse button"); case VK_XBUTTON1: return tr("Mouse button 4"); case VK_XBUTTON2: return tr("Mouse button 5");
+    }
+    UINT sc = MapVirtualKeyA(vk, MAPVK_VK_TO_VSC);
+    switch (vk) { case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END: case VK_PRIOR: case VK_NEXT:
+                  case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN: sc |= 0x100; break; }
+    char b[64] = {};
+    if (sc && GetKeyNameTextA((LONG)(sc << 16), b, sizeof b) > 0) return b;
+    sprintf_s(b, "key %d", vk); return b;
+}
+// 1.0.12: a "press a key" button. Waits until every mouse button is up (the click that started it), then takes the next
+// key or (mouse = true) mouse button. Esc cancels. Returns true when vk changed.
+static bool key_capture(const char* id, int& vk, bool mouse) {
+    static std::string waitingFor; static ULONGLONG since = 0; static bool armed = false;
+    const bool waiting = waitingFor == id;
+    const std::string cap = waiting ? std::string(tr("Press a key... (Esc cancels)")) : vk_name(vk);
+    if (ImGui::Button((cap + "##" + id).c_str(), ImVec2(S(260), 0)) && !waiting) { waitingFor = id; since = GetTickCount64(); armed = false; return false; }
+    if (!waiting) return false;
+    const int mb[] = { VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2 };
+    if (!armed) { bool any = false; for (int m : mb) any |= (GetAsyncKeyState(m) & 0x8000) != 0; if (!any && GetTickCount64() - since > 150) armed = true; return false; }
+    if (GetTickCount64() - since > 10000) { waitingFor.clear(); return false; }
+    for (int k = 1; k < 256; ++k) {
+        const bool isMouse = k == VK_LBUTTON || k == VK_RBUTTON || k == VK_MBUTTON || k == VK_XBUTTON1 || k == VK_XBUTTON2;
+        if (isMouse && !mouse) continue;
+        if (k == VK_CANCEL || k == 0x07 || k == VK_SHIFT || k == VK_CONTROL || k == VK_MENU || (k >= VK_LSHIFT && k <= VK_RMENU) || k == VK_LWIN || k == VK_RWIN) continue;
+        if (!(GetAsyncKeyState(k) & 0x8000)) continue;
+        waitingFor.clear();
+        if (k == VK_ESCAPE) return false;
+        if (k == vk) return false;
+        vk = k; return true;
+    }
+    return false;
+}
+
 void draw_language_settings() {
     section_header("Language");
     {   const std::string cur = lang_code(); std::string cur_name = cur;
@@ -1032,8 +1070,26 @@ void draw_language_settings() {
             if (GetTickCount64() - since > 10000) waiting = false;
         }
         ImGui::SameLine(); if (ImGui::Button(trl("Reset##panelkey_reset").c_str())) { g_cfg.toggle_key = VK_INSERT; save_config(); waiting = false; }
+        // 1.0.12 (Nexus, kaph33n): the controller combo can be changed or switched off (block + lock-on hit LB + Down in fights)
+        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(tr("Controller")); ImGui::SameLine(S(240));
+        const char* combos[] = { "LB + D-pad Down", "LB + RB + D-pad Down", "Back + D-pad Down", "Off" };
+        ImGui::SetNextItemWidth(S(260));
+        if (ImGui::BeginCombo("##padcombo", tr(combos[std::clamp(g_cfg.pad_combo, 0, 3)]))) {
+            for (int i = 0; i < 4; ++i) if (ImGui::Selectable(tr(combos[i]), g_cfg.pad_combo == i)) { g_cfg.pad_combo = i; save_config(); log("[panel] controller combo set to %s", combos[i]); }
+            ImGui::EndCombo();
+        }
         ImGui::PushTextWrapPos(0.f);
-        ImGui::TextDisabled("%s", tr("Controller: LB + D-pad Down always opens and closes it."));
+        ImGui::TextDisabled("%s", tr("The controller buttons that open and close the trainer. Pick another combo if you open it by accident in fights, or Off. Start also closes it."));
+        ImGui::PopTextWrapPos(); }
+    section_header("Combat keys");
+    {   ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(tr("Block (auto parry)")); ImGui::SameLine(S(240));
+        if (key_capture("blockvk", g_cfg.block_vk, true)) { g_blockVk = g_cfg.block_vk; save_config(); log("[panel] block key set to %s (%d)", vk_name(g_cfg.block_vk).c_str(), g_cfg.block_vk); }
+        ImGui::SameLine(); if (ImGui::Button(trl("Reset##blockvk_reset").c_str())) { g_cfg.block_vk = VK_RBUTTON; g_blockVk = VK_RBUTTON; save_config(); }
+        ImGui::AlignTextToFramePadding(); ImGui::TextUnformatted(tr("Attack (auto counter)")); ImGui::SameLine(S(240));
+        if (key_capture("attackvk", g_cfg.attack_vk, true)) { g_counterVk = g_cfg.attack_vk; save_config(); log("[panel] attack key set to %s (%d)", vk_name(g_cfg.attack_vk).c_str(), g_cfg.attack_vk); }
+        ImGui::SameLine(); if (ImGui::Button(trl("Reset##attackvk_reset").c_str())) { g_cfg.attack_vk = VK_LBUTTON; g_counterVk = VK_LBUTTON; save_config(); }
+        ImGui::PushTextWrapPos(0.f);
+        ImGui::TextDisabled("%s", tr("Auto parry and Auto counter press these for you. Set them to the keys you use for block and attack in the game's controls (keyboard and mouse)."));
         ImGui::PopTextWrapPos(); }
 }
 

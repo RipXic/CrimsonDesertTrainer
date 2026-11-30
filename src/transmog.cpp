@@ -761,6 +761,12 @@ int64_t __fastcall hk_apply(int64_t comp, void* parts, NameList* names) {
         for (uint32_t i = 0; i < in.nNames && !hit; ++i) hit = tw_has(g_origW[t], in.names[i]);
         if (!hit) continue;
         tagMask |= 1u << t;
+        // 1.0.12 (crash on unequip / weapon switch, Nexus + Discord 2026-11-29): only a RE-DRESS of the slot (this apply
+        // attaches new parts for it) may get extra removal names. When the slot is emptied the engine gets its own lists
+        // unchanged - naming parts it is already taking off made it read a null pointer a moment later.
+        bool attaches = false;
+        for (uint32_t i = 0; i < in.nParts && !attaches; ++i) attaches = tw_has(g_builtW[t], in.parts[i]);
+        if (!attaches) continue;                        // nowOn[t] stays empty: the slot is empty after this apply
         for (int i = 0; i < g_onBody[t].n; ++i) {       // on-body names the engine was not told to remove -> add them
             const uintptr_t w = g_onBody[t].w[i]; bool have = false;
             for (uint32_t j = 0; j < in.nNames && !have; ++j) have = in.names[j] == w;
@@ -899,7 +905,10 @@ void pws_update() {
         log("[transmog] pws targets:%s%s | worn tags:%s | comp %s | last problem: %s", nt ? "" : " (none)", s3.c_str(), worn.c_str(),
             hexstr(g_pwsComp.load()).c_str(), g_pwsLast.empty() ? "-" : g_pwsLast.c_str());
     }
-    if (!g_pwsHooked && g_pdbFn && g_applyFn) {
+    // 1.0.12: the build/apply hooks go in only once a look is set (they stay for the session so clearing a look can
+    // undress the donor). Players who never use Appearance run the game's own equip code untouched.
+    bool anyWant = false; for (int i = 0; i < kMaxTags && !anyWant; ++i) anyWant = nw[i].n > 0;
+    if (!g_pwsHooked && anyWant && g_pdbFn && g_applyFn) {
         if (!g_oPdb && MH_CreateHook((void*)g_pdbFn, &hk_pdb, (void**)&g_oPdb) != MH_OK) { g_pwsErr = "MinHook create failed (part descriptor build)"; g_pwsState = -1; return; }
         if (!g_oApply && MH_CreateHook((void*)g_applyFn, &hk_apply, (void**)&g_oApply) != MH_OK) { g_pwsErr = "MinHook create failed (part apply)"; g_pwsState = -1; return; }
         if (MH_EnableHook((void*)g_applyFn) != MH_OK) { g_pwsErr = "MinHook enable failed (part apply)"; g_pwsState = -1; return; }

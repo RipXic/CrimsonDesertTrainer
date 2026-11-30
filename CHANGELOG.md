@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.12 beta - 2026-11-30
+Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- Game update 2.06.01: the options that waited for a trainer update work again (parry / evade / auto parry / auto
+  counter, game speed and time, Items page, skill lending, trust, pets, riding in towns, Nexus travel).
+- The game crashed when a weapon or other piece was unequipped or switched (any slot set to empty) since 1.0.11. The
+  Appearance page's hooks changed the game's list of parts to take off, also when a slot was emptied. They now leave
+  unequipping alone, and they only go in once you set a look. Reported on Nexus and Discord.
+
+### New
+- Settings > Panel key > Controller: pick the controller combo that opens the trainer (LB + D-pad Down, LB + RB +
+  D-pad Down, Back + D-pad Down) or switch it off. Buttons still held when the panel opens no longer click through
+  the menu. Requested on Nexus.
+- Settings > Combat keys: the block and attack keys Auto parry and Auto counter press (before: always right / left
+  mouse button). Reported on Discord.
+
 ## 1.0.11 beta - 2026-11-29
 Game version 2.06.00 (build 1.0.0.3840).
 
