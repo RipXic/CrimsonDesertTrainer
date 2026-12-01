@@ -747,6 +747,7 @@ bool apply_read(void* parts, NameList* names, ApplyIn& in) {   // SEH: copy the 
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 std::atomic<int> g_applyDiag{0};
+std::atomic<uint32_t> g_dressedMask{0};   // 1.0.13: slot tags the build hook has swapped parts into (cleared when back on the own look)
 // 0xA8A0A0(comp, &{parts,n}, &{names,n}) - see the 16:30 note above. Player comp only; everything else passes straight through.
 int64_t __fastcall hk_apply(int64_t comp, void* parts, NameList* names) {
     if (!comp || (uintptr_t)comp != g_pwsComp.load(std::memory_order_relaxed)) return g_oApply(comp, parts, names);
@@ -767,6 +768,12 @@ int64_t __fastcall hk_apply(int64_t comp, void* parts, NameList* names) {
         bool attaches = false;
         for (uint32_t i = 0; i < in.nParts && !attaches; ++i) attaches = tw_has(g_builtW[t], in.parts[i]);
         if (!attaches) continue;                        // nowOn[t] stays empty: the slot is empty after this apply
+        for (uint32_t i = 0; i < in.nParts; ++i) if (tw_has(g_builtW[t], in.parts[i])) tw_add(nowOn[t], in.parts[i]);   // what the engine attaches for t now
+        // 1.0.13 (serogumus' 1.0.11 log 2026-11-30: no look set, bow equipped, the next apply on weapon tag 24 crashed):
+        // only slots that wear a look, or still have a former look's parts on the body, may get extra removal names.
+        // Every other slot (weapons, quivers, unchanged armor) gets the engine's own lists, untouched.
+        const bool dressed = (g_dressedMask.load(std::memory_order_relaxed) >> t) & 1u;   // we swapped parts into this slot earlier
+        if (!g_want[t].n && !dressed) continue;
         for (int i = 0; i < g_onBody[t].n; ++i) {       // on-body names the engine was not told to remove -> add them
             const uintptr_t w = g_onBody[t].w[i]; bool have = false;
             for (uint32_t j = 0; j < in.nNames && !have; ++j) have = in.names[j] == w;
@@ -777,7 +784,6 @@ int64_t __fastcall hk_apply(int64_t comp, void* parts, NameList* names) {
             for (uint32_t j = 0; j < in.nParts && !have; ++j) have = in.parts[j] == w;
             if (!have && nAdd < kApplyMax) addW[nAdd++] = w;
         }
-        for (uint32_t i = 0; i < in.nParts; ++i) if (tw_has(g_builtW[t], in.parts[i])) tw_add(nowOn[t], in.parts[i]);   // what the engine attaches for t now
     }
     ReleaseSRWLockShared(&g_pl);
     int64_t r;
@@ -787,7 +793,14 @@ int64_t __fastcall hk_apply(int64_t comp, void* parts, NameList* names) {
         g_nApplyAdded.fetch_add(nAdd, std::memory_order_relaxed);
         r = g_oApply(comp, parts, &nl);
     } else { nAdd = 0; r = g_oApply(comp, parts, names); }
-    if (tagMask) { AcquireSRWLockExclusive(&g_pl); for (int t = 0; t < kMaxTags; ++t) if (tagMask & (1u << t)) g_onBody[t] = nowOn[t]; ReleaseSRWLockExclusive(&g_pl); }
+    if (tagMask) {
+        AcquireSRWLockExclusive(&g_pl);
+        for (int t = 0; t < kMaxTags; ++t) if (tagMask & (1u << t)) {
+            g_onBody[t] = nowOn[t];
+            if (!g_want[t].n) g_dressedMask.fetch_and(~(1u << t), std::memory_order_relaxed);   // slot back on its own look: leave it alone from now on
+        }
+        ReleaseSRWLockExclusive(&g_pl);
+    }
     if (g_applyDiag.load(std::memory_order_relaxed) < kPdbDiagMax && g_applyDiag.fetch_add(1) < kPdbDiagMax) {
         std::string tags, on; for (int t = 0; t < kMaxTags; ++t) if (tagMask & (1u << t)) { tags += " " + std::to_string(t); on += " tag" + std::to_string(t) + "=" + (nowOn[t].n ? wrapper_name(nowOn[t].w[0]) : std::string("(none)")); }
         std::string rem; for (uint32_t i = 0; i < in.nNames; ++i) rem += (i ? "," : "") + wrapper_name(in.names[i]);
@@ -809,7 +822,7 @@ int64_t __fastcall hk_pdb(int64_t a1, int16_t* part, uint16_t tag, uint32_t* a4,
     const uintptr_t c1 = out_container(out);
     int rw = -9;                                       // -9 no target wrappers for this slot tag (nothing to do)
     if (!c1) rw = -5;                                  // -5 no parts list found at [out] / [out+8] (own code: "no parts found")
-    else if (t.n) { if (c1 != c0) before = 0; rw = pws_rewrite(c1, before, t); if (rw > 0) g_nSwapped.fetch_add(rw, std::memory_order_relaxed); }
+    else if (t.n) { if (c1 != c0) before = 0; rw = pws_rewrite(c1, before, t); if (rw > 0) { g_nSwapped.fetch_add(rw, std::memory_order_relaxed); if (tag < 32) g_dressedMask.fetch_or(1u << tag, std::memory_order_relaxed); } }
     if (c1) {                                          // remember what this build holds now (after the rewrite): the apply hook keys on it
         if (c1 != c0) before = 0;
         TagW built; built_names(c1, before, built);
@@ -917,7 +930,7 @@ void pws_update() {
     }
 }
 void pws_off() {
-    g_pwsComp = 0;
+    g_pwsComp = 0; g_dressedMask = 0;
     if (g_pwsHooked) { MH_DisableHook((void*)g_pdbFn); MH_DisableHook((void*)g_applyFn); g_pwsHooked = false; }
     AcquireSRWLockExclusive(&g_pl); for (auto* a : { g_want, g_onBody, g_builtW, g_origW }) for (int i = 0; i < kMaxTags; ++i) a[i] = TagW{}; ReleaseSRWLockExclusive(&g_pl);
 }

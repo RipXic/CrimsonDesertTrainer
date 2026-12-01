@@ -21,6 +21,7 @@
 #include <atomic>
 #include <string>
 #include <cfloat>
+#include <intrin.h>   // _ReturnAddress (hkExecuteCommandLists: who fed the queue)
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "../third_party/stb_image_write.h"
 
@@ -699,6 +700,8 @@ namespace trinity::hooks
         {
             if (q != g_presentQueue)
             {
+                if (authoritative && g_presentQueuePinned)
+                    LOG("Present queue re-pinned on swapchain recreation (%p, prio %d).", static_cast<void*>(q), q->GetDesc().Priority);
                 q->AddRef();
                 if (g_presentQueue) g_presentQueue->Release();
                 g_presentQueue = q;
@@ -706,10 +709,81 @@ namespace trinity::hooks
             if (authoritative && !g_presentQueuePinned)
             {
                 g_presentQueuePinned = true;
-                LOG("Present queue pinned from swapchain creation - owns the back buffers.");
+                const D3D12_COMMAND_QUEUE_DESC qd = q->GetDesc();
+                LOG("Present queue pinned from swapchain creation - owns the back buffers (%p, prio %d).", static_cast<void*>(q), qd.Priority);
             }
         }
         LeaveCriticalSection(&g_queueLock);
+    }
+
+    // 1.0.13 (Discord, MysticBacon, DLSS-G): when another mod hides the swapchain creation from us (here
+    // PywelNatureSounds.asi patched CreateSwapChainForHwnd first), the queue is never pinned and the heuristic below
+    // runs for the whole session. Its "most recent DIRECT queue" then flips onto Streamline's frame-pacing queue (its
+    // ExecuteCommandLists come from sl.dlss_g.dll); our overlay submit there is rejected (0x887A002B) and the device is
+    // removed a few minutes in. Queues fed from a frame-generation module are never candidates.
+    static thread_local int t_inPresent = 0;   // >0 while this thread is inside a real Present (ours forwards it)
+
+    static bool IsFrameGenModule(void* pc)
+    {
+        static SRWLOCK s_lock = SRWLOCK_INIT;
+        static struct { void* base; bool fg; } s_cache[32];
+        static int s_n = 0;
+        void* base = nullptr;
+        if (!RtlPcToFileHeader(pc, &base) || !base) return false;
+        AcquireSRWLockShared(&s_lock);
+        for (int i = 0; i < s_n; ++i)
+            if (s_cache[i].base == base) { const bool fg = s_cache[i].fg; ReleaseSRWLockShared(&s_lock); return fg; }
+        ReleaseSRWLockShared(&s_lock);
+        char path[MAX_PATH] = {};
+        GetModuleFileNameA(static_cast<HMODULE>(base), path, MAX_PATH);
+        const char* name = strrchr(path, '\\'); name = name ? name + 1 : path;
+        char low[MAX_PATH] = {};
+        for (size_t i = 0; name[i] && i + 1 < sizeof low; ++i) low[i] = static_cast<char>(tolower(static_cast<unsigned char>(name[i])));
+        // Only frame-generation modules: sl.interposer.dll may sit between the game and its own queue, so a plain
+        // "sl." match could leave no candidate at all (no overlay).
+        const bool ffx = strstr(low, "fidelityfx") || strncmp(low, "ffx", 3) == 0;
+        const bool fg = strstr(low, "sl.dlss_g") || strstr(low, "nvngx_dlssg") || strstr(low, "xess_fg") ||
+                        (ffx && (strstr(low, "frame") || strstr(low, "_fi")));   // amd_fidelityfx_framegeneration_dx12.dll
+        AcquireSRWLockExclusive(&s_lock);
+        if (s_n < 32) s_cache[s_n++] = { base, fg };
+        ReleaseSRWLockExclusive(&s_lock);
+        if (fg) LOG("Present queue: skipping queues fed by %s (frame generation, not the game's present queue).", name);
+        return fg;
+    }
+
+    // Measured on a test PC with FSR Frame Generation and the pin switched off (dev no_queue_pin.flag), 2026-12-01:
+    // two DIRECT queues alternate every frame - the game's own (fed by CrimsonDesert.exe, priority NORMAL) and the
+    // frame-generation presentation queue (fed by dxgi.dll / gameoverlayrenderer64.dll from INSIDE Present, priority
+    // HIGH). "Most recent" flipped between them and the first overlay draw on the second removed the device
+    // (0x887A002B, then CrimsonDesert.exe+0x35838A2 - the exact end of MysticBacon's log). So: submits made during a
+    // Present call never count, and once the game's own module has fed a queue only queues it feeds are taken.
+    static bool IsGameModule(void* pc)
+    {
+        static void* s_exe = GetModuleHandleA(nullptr);
+        void* base = nullptr;
+        return RtlPcToFileHeader(pc, &base) && base == s_exe;
+    }
+    static std::atomic<bool> g_exeFedSeen{ false };
+    // Ground truth from the same PC with the pin on: the pinned (creation) queue is the one DIRECT queue fed BOTH by the
+    // game and by the frame-generation module outside Present (FSR FG submits its work on the game's present queue);
+    // the game's other DIRECT queues are fed by the game only, the FG presentation queue only from inside Present.
+    // So with frame generation: a queue fed by both is pinned; until one is, the overlay does not draw (no panel beats
+    // a removed device). Without frame generation the game-fed heuristic stays as it was.
+    // Second measurement (pin on, every re-pin logged): when frame generation turns on, the game recreates the
+    // swapchain and the creation pin moves to a HIGH-priority queue - the real swapchain's own queue, the one dxgi.dll,
+    // the Steam overlay and the Discord overlay feed from INSIDE Present. With the pin off, a queue fed by the game
+    // and by FSR FG (the game's render queue) still removed the device. So the reliable source is Present itself: a
+    // DIRECT queue that is fed while a real Present runs (by anything but us) is the swapchain's queue - the same
+    // queue every other overlay draws on. With frame generation seen and no such queue yet, the overlay waits.
+    static std::atomic<bool> g_fgSeen{ false };
+    static bool g_pinnedFromPresent = false;   // the pin came from a submit inside Present, not from creation
+    static void PublishPresentQueue(ID3D12CommandQueue* q, bool authoritative);
+    static bool IsOwnModule(void* pc)
+    {
+        static void* s_me = [] { HMODULE m = nullptr; GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCSTR>(&IsGameModule), &m); return static_cast<void*>(m); }();
+        void* base = nullptr;
+        return RtlPcToFileHeader(pc, &base) && base == s_me;
     }
 
     static void WINAPI hkExecuteCommandLists(
@@ -718,8 +792,44 @@ namespace trinity::hooks
         // Fallback queue discovery ONLY until the authoritative present queue is
         // pinned from swapchain creation. Once pinned, never touch it here - under
         // MFG the busiest DIRECT queue is Streamline's pacer, not ours.
-        if (!g_presentQueuePinned && g_queueLockReady && g_device && queue &&
-            queue->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT)
+        void* const caller = _ReturnAddress();
+        // a queue found inside Present (not from creation) may move when the swapchain is recreated (FG toggled)
+        const bool mayRepin = g_pinnedFromPresent && t_inPresent > 0 && queue != g_presentQueue;
+        bool candidate = (!g_presentQueuePinned || mayRepin) && g_queueLockReady && g_device && queue &&
+                         queue->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT;
+        if (candidate && t_inPresent > 0)
+        {
+            candidate = false;
+            if (!IsOwnModule(caller))
+            {
+                ID3D12Device* d = nullptr;
+                if (SUCCEEDED(queue->GetDevice(IID_PPV_ARGS(&d))))
+                {
+                    if (d == g_device)
+                    {
+                        void* mb = nullptr; char path[MAX_PATH] = "?";
+                        if (RtlPcToFileHeader(caller, &mb) && mb) GetModuleFileNameA(static_cast<HMODULE>(mb), path, MAX_PATH);
+                        const char* nm = strrchr(path, '\\');
+                        LOG("Present queue found: %p is fed by %s inside Present - the swapchain's own queue.", static_cast<void*>(queue), nm ? nm + 1 : path);
+                        if (g_pinnedFromPresent)   // the queue moved: allow the authoritative replace below
+                        {
+                            EnterCriticalSection(&g_queueLock); g_presentQueuePinned = false; LeaveCriticalSection(&g_queueLock);
+                        }
+                        PublishPresentQueue(queue, true);
+                        g_pinnedFromPresent = true;
+                    }
+                    d->Release();
+                }
+            }
+        }
+        else if (candidate)
+        {
+            const bool fromFg = IsFrameGenModule(caller);
+            if (fromFg) { g_fgSeen.store(true, std::memory_order_release); candidate = false; }
+            else if (IsGameModule(caller)) g_exeFedSeen.store(true, std::memory_order_relaxed);
+            else if (g_exeFedSeen.load(std::memory_order_relaxed)) candidate = false;   // another module's queue
+        }
+        if (candidate)
         {
             EnterCriticalSection(&g_queueLock);
             if (queue != g_presentQueue)
@@ -736,11 +846,16 @@ namespace trinity::hooks
                             g_presentQueue->Release();
                         g_presentQueue = queue;
 
-                        static bool s_logged = false;
-                        if (!s_logged)
+                        static int s_logged = 0;
+                        if (s_logged < 24)
                         {
-                            s_logged = true;
-                            LOG("Present queue captured (heuristic - creation queue not yet seen).");
+                            ++s_logged;
+                            void* base = nullptr; char path[MAX_PATH] = "?";
+                            if (RtlPcToFileHeader(_ReturnAddress(), &base) && base) GetModuleFileNameA(static_cast<HMODULE>(base), path, MAX_PATH);
+                            const char* nm = strrchr(path, '\\');
+                            const D3D12_COMMAND_QUEUE_DESC qd = queue->GetDesc();
+                            LOG("Present queue captured (heuristic - creation queue not yet seen): %p from %s (prio %d, flags %u, lists %u).",
+                                static_cast<void*>(queue), nm ? nm + 1 : path, qd.Priority, static_cast<unsigned>(qd.Flags), numLists);
                         }
                     }
                     d->Release();
@@ -769,6 +884,14 @@ namespace trinity::hooks
         // so a concurrent republish can't pull it out from under us. Not
         // captured yet? Skip - it arrives within a frame via
         // hkExecuteCommandLists.
+        // Frame generation is active but the present queue was never pinned (creation hidden by another mod and no
+        // queue fed by both the game and frame generation yet): every other queue removes the device - do not draw.
+        if (g_fgSeen.load(std::memory_order_acquire) && !g_presentQueuePinned)
+        {
+            static bool s_told = false;
+            if (!s_told) { s_told = true; LOG_WARN("Overlay waits: frame generation is on and the game's present queue is not known yet (another mod hid the swapchain creation)."); }
+            return;
+        }
         ID3D12CommandQueue* submitQueue = nullptr;
         EnterCriticalSection(&g_queueLock);
         if (g_presentQueue)
@@ -1146,7 +1269,9 @@ namespace trinity::hooks
     static HRESULT WINAPI hkPresent(IDXGISwapChain3* swapChain, UINT syncInterval, UINT flags)
     {
         const bool drew = RenderOverlay(swapChain, !g_wrapperActive);
+        ++t_inPresent;
         const HRESULT hr = oPresent(swapChain, syncInterval, flags);
+        --t_inPresent;
         PostPresentDeviceCheck(drew);
         return hr;
     }
@@ -1240,7 +1365,9 @@ namespace trinity::hooks
         HRESULT STDMETHODCALLTYPE Present(UINT syncInterval, UINT flags) override
         {
             const bool drew = RenderOverlay(m_inner, true);
+            ++t_inPresent;
             const HRESULT hr = m_inner->Present(syncInterval, flags);
+            --t_inPresent;
             PostPresentDeviceCheck(drew);
             return hr;
         }
@@ -1268,7 +1395,9 @@ namespace trinity::hooks
         HRESULT STDMETHODCALLTYPE Present1(UINT syncInterval, UINT flags, const DXGI_PRESENT_PARAMETERS* pp) override
         {
             const bool drew = RenderOverlay(m_inner, true);
+            ++t_inPresent;
             const HRESULT hr = m_inner->Present1(syncInterval, flags, pp);
+            --t_inPresent;
             PostPresentDeviceCheck(drew);
             return hr;
         }
@@ -1393,6 +1522,7 @@ namespace trinity::hooks
                 ID3D12CommandQueue* pq = nullptr;
                 if (device && SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&pq))) && pq)
                 {
+                    g_pinnedFromPresent = false;   // creation is the authority from now on
                     PublishPresentQueue(pq, true);
                     pq->Release();
                 }

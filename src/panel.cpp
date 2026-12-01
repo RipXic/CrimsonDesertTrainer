@@ -19,6 +19,7 @@ static bool g_pubLook = false;
 #define kLastPageName "Settings"   // was Info (public) / Bridge (dev): language, panel key, display, look, about
 #include "ui_kit.h"
 #include "trinity/gui/icons.h"   // painted skin pieces: DrawItemIcon("skin:...")
+#include "trinity/game/player.h" // Player::Ready(): saved options that need the world wait for it
 #include <fstream>
 #include <map>
 #include <algorithm>
@@ -381,7 +382,10 @@ json panel_reload() {
                     it.on = sv.value("on", false); it.lock = sv.value("lock", false); it.val = sv.value("val", it.val);
                     if (it.id == "run_sprint_min" && it.val == 6.0) it.val = 3.0;   // 1.0.1: the old default boosted only sprinting on game 2.06 (jog ~5 m/s)
                     strcpy_s(it.text, sv.value("text", std::string()).c_str());
-                    it.pending_reapply = it.persist && (it.on || it.lock);
+                    // 1.0.13: a changed value of a trainer setting (kind state, e.g. a speed) is restored too, not only a
+                    // locked one - before, the panel showed the game's default after a restart and saved it over yours
+                    const bool stateVal = it.action.value("kind", "") == "state" && (it.type == "int" || it.type == "float") && sv.contains("val");
+                    it.pending_reapply = it.persist && (it.on || it.lock || stateVal);
                 }
                 s.items.push_back(it); ++count;
             }
@@ -418,17 +422,40 @@ static void poll_lua_getters() {
 void panel_main_tick() {
     std::lock_guard<std::recursive_mutex> lk(g_mtx);
     if (GetTickCount64() - g_last_lua_poll > 300) { g_last_lua_poll = GetTickCount64(); poll_lua_getters(); }
-    bool reapply_window = GetTickCount64() < g_reapply_deadline;
+    // 1.0.13 (Discord, MysticBacon): saved options switched themselves off after a restart. Options of kind "feature"
+    // need game data that only exists once the player is in the world (MercenaryInfo / faction / ItemInfo tables on
+    // 3840+); the old code tried them once, 2 s after start, they failed, the panel showed them off and the next
+    // click saved them off. Now they wait for the world, retry every 2 s for 90 s, and keep their tick meanwhile.
+    const ULONGLONG now = GetTickCount64();
+    static bool s_inWorld = false;
+    if (!s_inWorld && trinity::game::Player::Ready()) { s_inWorld = true; g_reapply_deadline = std::max(g_reapply_deadline, now + 90000); }
+    static ULONGLONG s_featTry = 0;
+    const bool featTurn = s_inWorld && now - s_featTry >= 2000;
+    if (featTurn) s_featTry = now;
+    bool reapply_window = now < g_reapply_deadline || !s_inWorld;
     for (auto& t : g_tabs) for (auto& s : t.sections) for (auto& it : s.items) {
         const json& a = it.action;
         std::string kind = a.value("kind", "local");
+        if (it.pending_reapply && !reapply_window) {   // gave up: the option really does not work right now
+            it.pending_reapply = false;
+            log("[panel] %s: could not switch back on after the restart: %s", it.label.c_str(), it.last_err.c_str());
+        }
         if (it.pending_reapply && reapply_window) {
-            std::string err; double probe;
-            bool resolvable = kind != "mem" || mem_read_value(a, probe, err);
-            if (resolvable) {
-                if (it.type == "toggle" && it.on) apply(it, "on");
-                else if (it.lock) apply(it, "value");
-                it.pending_reapply = false;
+            if (kind == "feature") {
+                if (featTurn && it.type == "toggle" && it.on) {
+                    std::string err;
+                    if (run_action(it, a, "on", err)) { it.last_err.clear(); it.pending_reapply = false; }
+                    else it.last_err = err;   // retried until the deadline; logged once if it never works
+                }
+                if (it.pending_reapply) continue;   // keep the saved tick shown while waiting
+            } else {
+                std::string err; double probe;
+                bool resolvable = kind != "mem" || mem_read_value(a, probe, err);
+                if (resolvable) {
+                    if (it.type == "toggle" && it.on) apply(it, "on");
+                    else if (it.type == "int" || it.type == "float") apply(it, "value");
+                    it.pending_reapply = false;
+                }
             }
         }
         if (kind == "ini") {

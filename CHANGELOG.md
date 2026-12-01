@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.13 beta - 2026-12-01
+Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- The game stopped responding and crashed a few minutes in with DLSS / FSR Frame Generation on, when another mod that
+  hooks the game's screen (for example PywelNatureSounds.asi) loads before the trainer. The trainer then had to guess
+  which graphics queue to draw on, and with Frame Generation that guess could land on the wrong one. It now draws on the
+  queue the game's own Present uses (the same one the Steam and Discord overlays use), and with Frame Generation on it
+  waits instead of guessing. Reported on Discord.
+- Options you switched on came back switched off after a restart, and changed values (speeds, multipliers) went back
+  to their defaults. Options that need game data (mounts, no guard tackle, no item cooldowns...) were switched on again
+  too early, before you were in the world, failed, and were then saved as off. They now wait until you are in the
+  world, and changed values are restored as well. Reported on Discord.
+- Weapon / gear switching with an Appearance look set: the trainer only adds its own parts to the list of parts to
+  take off for slots where it changed the look.
+
 ## 1.0.12 beta - 2026-11-30
 Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
 
