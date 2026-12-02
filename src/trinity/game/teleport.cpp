@@ -1678,7 +1678,9 @@ namespace trinity::game
             bool  down  = false;
         };
 
-        FlyInputState PollFlyInputs(const State& st)
+        // letterKeys: E / Q climb and dive only in true flight (F in the air) and while gliding. E is the game's
+        // interact key; with Free Flight on, pressing it to talk / pick up lifted the player off the ground.
+        FlyInputState PollFlyInputs(const State& st, bool letterKeys)
         {
             FlyInputState in{};
 
@@ -1694,11 +1696,11 @@ namespace trinity::game
 
             if (st.flyUpKeyVk != 0 && (GetAsyncKeyState(st.flyUpKeyVk) & 0x8000) != 0)
                 in.up = true;
-            if ((GetAsyncKeyState('E') & 0x8000) != 0)
+            if (letterKeys && (GetAsyncKeyState('E') & 0x8000) != 0)
                 in.up = true;
             if (st.flyDownKeyVk != 0 && (GetAsyncKeyState(st.flyDownKeyVk) & 0x8000) != 0)
                 in.down = true;
-            if ((GetAsyncKeyState('Q') & 0x8000) != 0)
+            if (letterKeys && (GetAsyncKeyState('Q') & 0x8000) != 0)
                 in.down = true;
 
             // Controller polling (Iterate slots 0-3 for all gamepads)
@@ -1877,7 +1879,7 @@ namespace trinity::game
 
             if (st.freeFlight || s_tf)
             {
-                FlyInputState in = PollFlyInputs(st);
+                FlyInputState in = PollFlyInputs(st, s_tf);   // classic Free Flight climbs with its own keys (Caps Lock / Ctrl)
                 if (s_tfTakeoff > 0) { if (GetTickCount64() >= s_tfTakeoffEnd) s_tfTakeoff = 0; else if (!st.menuOpen && !st.textCapture) { in.up = true; in.down = false; } }
                 const bool hasHoriz = (std::abs(in.moveX) > 0.05f || std::abs(in.moveZ) > 0.05f);
 
@@ -2044,7 +2046,7 @@ namespace trinity::game
                 s_glideFrames = sinking ? std::min(s_glideFrames + 1, 1000) : (vy >= -0.3f && s_glideFrames > 24 && hs > 2.5f ? s_glideFrames : 0);
                 if (s_glideFrames > 24)
                 {
-                    const FlyInputState gin = PollFlyInputs(st);
+                    const FlyInputState gin = PollFlyInputs(st, true);   // gliding = already airborne
                     const float lift = ::wb::g_glideLift.load(), spd = ::wb::g_glideSpeed.load();
                     float ny = gin.up && !gin.down ? 12.0f : gin.down && !gin.up ? -14.0f : lift;
                     WriteFloat(vel + 4u * kIdx_MoveOwner_Up, ny);

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.14 beta - 2026-12-02
+Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
+
+### New
+- Items > Refine all gear: refines every piece of gear in your bag and everything you wear in one go, to the level you
+  pick (+0 to +10, hold Shift and click). Each item stops at its own highest level (riding gear and similar items
+  have none), tools are left alone. Open the game's inventory again to see the new levels. Requested on Nexus.
+
+### Fixed
+- The game crashed with DLSS Frame Generation on when another mod hooks the game's screen first (for example
+  PywelNatureSounds.asi), often while the Items page was open. With DLSS the work goes through NVIDIA Streamline, which
+  1.0.13 did not recognise, so the trainer still guessed the graphics queue. It now reads the queue straight from the
+  game's swapchain, the one Present uses, and never guesses with Frame Generation. Reported on Discord.
+- Free Flight lifted you off the ground when you pressed E to interact. E / Q (up / down) now only work in flight
+  started with F in the air; Free Flight itself climbs with Caps Lock and goes down with Ctrl. Reported on Discord.
+
 ## 1.0.13 beta - 2026-12-01
 Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
 

@@ -739,10 +739,11 @@ namespace trinity::hooks
         const char* name = strrchr(path, '\\'); name = name ? name + 1 : path;
         char low[MAX_PATH] = {};
         for (size_t i = 0; name[i] && i + 1 < sizeof low; ++i) low[i] = static_cast<char>(tolower(static_cast<unsigned char>(name[i])));
-        // Only frame-generation modules: sl.interposer.dll may sit between the game and its own queue, so a plain
-        // "sl." match could leave no candidate at all (no overlay).
+        // 1.0.14: every Streamline module (sl.interposer / sl.common / sl.dlss_g) - its submits flipped the guess onto
+        // the pacing queue (MysticBacon). With Streamline the overlay now waits for the swapchain scan below
+        // (TryPinFromSwapChain), which finds the real present queue without guessing.
         const bool ffx = strstr(low, "fidelityfx") || strncmp(low, "ffx", 3) == 0;
-        const bool fg = strstr(low, "sl.dlss_g") || strstr(low, "nvngx_dlssg") || strstr(low, "xess_fg") ||
+        const bool fg = strncmp(low, "sl.", 3) == 0 || strstr(low, "nvngx_dlssg") || strstr(low, "xess_fg") ||
                         (ffx && (strstr(low, "frame") || strstr(low, "_fi")));   // amd_fidelityfx_framegeneration_dx12.dll
         AcquireSRWLockExclusive(&s_lock);
         if (s_n < 32) s_cache[s_n++] = { base, fg };
@@ -777,6 +778,7 @@ namespace trinity::hooks
     // queue every other overlay draws on. With frame generation seen and no such queue yet, the overlay waits.
     static std::atomic<bool> g_fgSeen{ false };
     static bool g_pinnedFromPresent = false;   // the pin came from a submit inside Present, not from creation
+    static bool g_pinnedFromScan = false;      // the pin came from the swapchain object (TryPinFromSwapChain)
     static void PublishPresentQueue(ID3D12CommandQueue* q, bool authoritative);
     static bool IsOwnModule(void* pc)
     {
@@ -786,9 +788,51 @@ namespace trinity::hooks
         return RtlPcToFileHeader(pc, &base) && base == s_me;
     }
 
+    // 1.0.14 (Discord, MysticBacon, 1.0.13 log, DLSS-G): with Streamline the game's submits arrive from sl.interposer.dll
+    // and the pacing ones from sl.common.dll (never from sl.dlss_g.dll), so neither "game-fed" nor "frame generation"
+    // matched and the guess flipped between two queues until the device was removed. Ground truth instead: the
+    // swapchain object keeps the queue it presents on (the one passed at creation). Every DIRECT queue we see is
+    // remembered (pointer only, for matching); the swapchain's memory is scanned for one of them.
+    static void* g_seenQueues[16] = {};
+    static std::atomic<int> g_seenQueueCount{ 0 };
+    static void RememberQueue(ID3D12CommandQueue* q)
+    {
+        const int n = g_seenQueueCount.load(std::memory_order_acquire);
+        for (int i = 0; i < n; ++i) if (g_seenQueues[i] == q) return;
+        static SRWLOCK s_l = SRWLOCK_INIT;
+        AcquireSRWLockExclusive(&s_l);
+        const int m = g_seenQueueCount.load(std::memory_order_relaxed);
+        bool have = false; for (int i = 0; i < m; ++i) if (g_seenQueues[i] == q) { have = true; break; }
+        if (!have && m < 16) { g_seenQueues[m] = q; g_seenQueueCount.store(m + 1, std::memory_order_release); }
+        ReleaseSRWLockExclusive(&s_l);
+    }
+    // Offset (bytes) of the queue pointer inside the swapchain object, or -1. Reads under SEH only.
+    static int ScanSwapChainForQueue(const void* sc, void** found)
+    {
+        *found = nullptr;
+        const int n = g_seenQueueCount.load(std::memory_order_acquire);
+        if (!sc || n == 0) return -1;
+        int off = -1;
+        __try
+        {
+            const uintptr_t* p = static_cast<const uintptr_t*>(sc);
+            for (int i = 0; i < 0x1000 / 8 && off < 0; ++i)
+            {
+                const uintptr_t v = p[i];
+                if (v < 0x10000) continue;
+                for (int k = 0; k < n; ++k)
+                    if (v == reinterpret_cast<uintptr_t>(g_seenQueues[k])) { off = i * 8; *found = g_seenQueues[k]; break; }
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+        return off;
+    }
+
     static void WINAPI hkExecuteCommandLists(
         ID3D12CommandQueue* queue, UINT numLists, ID3D12CommandList* const* lists)
     {
+        if (queue && g_seenQueueCount.load(std::memory_order_relaxed) < 16)
+            RememberQueue(queue);
         // Fallback queue discovery ONLY until the authoritative present queue is
         // pinned from swapchain creation. Once pinned, never touch it here - under
         // MFG the busiest DIRECT queue is Streamline's pacer, not ours.
@@ -817,6 +861,7 @@ namespace trinity::hooks
                         }
                         PublishPresentQueue(queue, true);
                         g_pinnedFromPresent = true;
+                        g_pinnedFromScan = false;
                     }
                     d->Release();
                 }
@@ -865,6 +910,33 @@ namespace trinity::hooks
         }
 
         oExecuteCommandLists(queue, numLists, lists);
+    }
+
+    // Pin the queue the swapchain object itself holds (see ScanSwapChainForQueue). Runs while nothing is pinned, and again
+    // for a new swapchain when the last pin came from a scan. Dev builds also check it against a creation pin (log only).
+    static void TryPinFromSwapChain(IDXGISwapChain3* swapChain)
+    {
+        static const void* s_scanned = nullptr;   // swapchain the current scan pin belongs to
+        static int s_tick = 0;
+        const bool pinned = g_presentQueuePinned;
+        const bool rescan = pinned && g_pinnedFromScan && swapChain != s_scanned;
+        if (pinned && !rescan) return;
+        if ((++s_tick % 30) != 1) return;   // twice a second at 60 fps is plenty
+        void* found = nullptr;
+        const int off = ScanSwapChainForQueue(swapChain, &found);
+        if (off < 0 || !found) return;
+        auto* q = static_cast<ID3D12CommandQueue*>(found);   // alive: the swapchain holds a reference
+        if (q->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT) return;
+        ID3D12Device* d = nullptr;
+        if (FAILED(q->GetDevice(IID_PPV_ARGS(&d))) || !d) return;
+        const bool same = d == g_device; d->Release();
+        if (!same) return;
+        if (rescan) { EnterCriticalSection(&g_queueLock); g_presentQueuePinned = false; LeaveCriticalSection(&g_queueLock); }
+        LOG("Present queue pinned from the swapchain object (%p at +0x%X, prio %d).", found, off, q->GetDesc().Priority);
+        PublishPresentQueue(q, true);
+        g_pinnedFromScan = true;
+        g_pinnedFromPresent = false;
+        s_scanned = swapChain;
     }
 
     // Records + submits the overlay. Kept as its own function so hkPresent can
@@ -1137,6 +1209,8 @@ namespace trinity::hooks
         State& st = State::Get();
         if (ui::PollMenuToggle())
             st.menuOpen = !st.menuOpen;
+
+        __try { TryPinFromSwapChain(swapChain); } __except (EXCEPTION_EXECUTE_HANDLER) {}   // every frame, also with nothing to draw
 
         if (!gui::WantsDraw())
         {
@@ -1523,6 +1597,7 @@ namespace trinity::hooks
                 if (device && SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&pq))) && pq)
                 {
                     g_pinnedFromPresent = false;   // creation is the authority from now on
+                    g_pinnedFromScan = false;
                     PublishPresentQueue(pq, true);
                     pq->Release();
                 }

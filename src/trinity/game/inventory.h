@@ -395,5 +395,7 @@ namespace trinity::game
         // 1-Click Inventory Bag Enhancement
         static bool UnlockAllBagSockets(int maxSock = 5, int* modifiedCount = nullptr);
         static bool RefineAllBagEquipment(int level = 10, int* modifiedCount = nullptr);
+        // Dev: every slot of one item type in the client and server holders -> "realm addr inst refine;" lines
+        static int ProbeRefine(uint16_t typeId, char* out, size_t outSize);
     };
 }

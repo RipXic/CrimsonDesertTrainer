@@ -26,6 +26,7 @@
 #include "../core/logger.h"
 #include "../core/state.h"
 #include "../core/version_detect.h"
+namespace wb { int forge_levels(uint16_t t); }   // Crimson Bridge: src/forge.cpp (refine levels in the item data)
 
 // The equipment editor. socket_layout.h owns the verified native socket layout;
 // historical socket marker/state comments in offsets.h are not used here.
@@ -2347,6 +2348,9 @@ namespace trinity::game
 
         if (level < 0) level = 0;
         if (level > kRefine_Max) level = kRefine_Max;
+        const int levels = wb::forge_levels(req.typeId);   // this item's own refine levels (0..levels-1)
+        if (levels <= 1) return false;
+        if (level > levels - 1) level = levels - 1;
         req.level = static_cast<uint16_t>(level);
         req.queuedAt = GetTickCount64();
         // Validate after stamping: never enqueue the new item B merely because

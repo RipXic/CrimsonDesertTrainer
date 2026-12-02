@@ -416,6 +416,7 @@ static void build_calls() {
     def("inventory.add_item", "Add an item by type id {type, count}", [](const json& a) { return res(Inventory::AddItem((uint16_t)num(a, "type", 0), num(a, "count", 1)), "add item"); });
     def("inventory.sealed_artifacts", "Add missing sealed artifacts (1-150)", [](const json&) { return ok({ {"added", Inventory::AddMissingSealedArtifacts(150)} }); });
     def("inventory.unlock_bag_sockets", "Open all sockets on gear in the bag", [](const json&) { int n = 0; bool r = Inventory::UnlockAllBagSockets(5, &n); return r ? ok({ {"modified", n} }) : fail("FAILED", "failed"); });
+    def("inventory.refine_probe", "Dev: refine level of every slot of one item type in both holders {type}", [](const json& a) { char buf[4096]; int n = Inventory::ProbeRefine((uint16_t)num(a, "type", 0), buf, sizeof buf); return ok({ {"found", n}, {"slots", buf} }); });
     def("inventory.refine_bag", "Refine all gear in the bag {level}", [](const json& a) { int n = 0; bool r = Inventory::RefineAllBagEquipment((int)num(a, "level", 10), &n); return r ? ok({ {"modified", n} }) : fail("FAILED", "failed"); });
     def("inventory.restore_lost", "Restore every lost/sold quest item", [](const json&) { return ok({ {"restored", Inventory::RestoreAllLostItems()} }); });
     def("inventory.consolidate", "Merge split stacks", [](const json&) { return ok({ {"merged", Inventory::ConsolidateAllItems()} }); });
@@ -482,8 +483,9 @@ static void build_calls() {
 
 // Gear edits that did not sync between the client and server copies on TU 2.03 (left broken item data that
 // crashed the game in the inventory insert path, 2026-10-20). Refused until rebuilt and verified on this build.
-static const char* kDisabled[] = { "equipment.repair_all", "equipment.refine_all", "equipment.unlock_all_gears",
-                                   "inventory.refine_bag", "inventory.unlock_bag_sockets" };
+// Refine (bag + equipped) is back: levels are now clamped to each item's own refine table.
+static const char* kDisabled[] = { "equipment.repair_all", "equipment.unlock_all_gears",
+                                   "inventory.unlock_bag_sockets" };
 
 json engine_call(const std::string& fn, const json& args) {
     for (auto d : kDisabled) if (fn == d) return fail("DISABLED", fn + " is disabled on this game version (gear edits do not sync on 2.03 - see NOTES.md)");

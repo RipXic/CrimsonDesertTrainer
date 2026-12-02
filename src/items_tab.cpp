@@ -18,6 +18,8 @@
 #include <set>
 #include <map>
 #include <deque>
+#include <atomic>
+#include <thread>
 #include <fstream>
 
 using namespace trinity;
@@ -167,6 +169,32 @@ done:
     if (g_remove_queue.empty()) toast("Removed the marked items - they're in Recover if you want any back");
 }
 
+// Refine every weapon, armor piece and accessory in the bag (and the gear you wear) at once. Each item is capped at
+// its own last refine level; items the game cannot refine (riding gear, abyss gear, tools, quest items) are skipped.
+static int g_refine_lv = 10;
+static std::atomic<bool> g_refine_busy{ false };
+static void refine_all_controls(float w) {
+    ui::label(tr("Refine all gear"));
+    ImGui::SetNextItemWidth(w);
+    ImGui::SliderInt("##refinelv", &g_refine_lv, 0, 10, "+%d");
+    ImGui::BeginDisabled(!Inventory::EditsPersist() || tx_active() || g_refine_busy);
+    if (ui::primary(g_refine_busy ? tr("REFINING...") : tr("REFINE ALL (hold Shift)"), w) && ImGui::GetIO().KeyShift) {
+        guard_note_feature("items:refine_all");
+        g_refine_busy = true;
+        const int lv = g_refine_lv;
+        std::thread([lv]() {
+            json r = engine_call("inventory.refine_bag", { {"level", lv} });
+            if (r.value("ok", false)) {
+                const int n = r["data"].value("modified", 0);
+                toast(n > 0 ? "Gear refined to +" + std::to_string(lv) + " (open the inventory again to see it)" : std::string("All gear was already at that level"));
+            } else toast("Refine all: " + r.value("message", std::string("nothing to refine")));
+            g_refine_busy = false;
+        }).detach();
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Weapons, armor and accessories in your bag and the gear you wear.\nEach piece goes up to its own highest level. Back up your save first."));
+}
+
 static void draw_inventory() {
     if (!Inventory::Ready()) { ImGui::TextDisabled("%s", tr("Reading your inventory... (load into the world; open the game's inventory once if this stays)")); return; }
     Inventory::Refresh();
@@ -188,6 +216,8 @@ static void draw_inventory() {
             ImGui::EndCombo();
         }
         ImGui::SameLine(); if (ui::ghost(tr("Refresh"))) Inventory::ForceRefresh();
+        ImGui::SameLine(); if (ui::ghost(tr("Refine all gear"))) ImGui::OpenPopup("##refinepop");
+        if (ImGui::BeginPopup("##refinepop")) { refine_all_controls(S(240)); ImGui::EndPopup(); }
     }
 
     // ---- storages
@@ -203,6 +233,8 @@ static void draw_inventory() {
     }
     ImGui::Dummy(ImVec2(0, S(6)));
     if (ui::ghost(tr("Refresh"), -1)) Inventory::ForceRefresh();
+    ImGui::Dummy(ImVec2(0, S(10)));
+    refine_all_controls(-1);
     ui::card_end();
     ImGui::SameLine();
     }

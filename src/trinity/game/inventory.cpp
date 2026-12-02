@@ -34,6 +34,7 @@ namespace wb { void guard_tx_enter(); void guard_tx_leave(); }   // Crimson Brid
 #include "../core/state.h"
 #include "../core/version_detect.h"
 namespace wb { uintptr_t tls_realm_flag(); }   // Crimson Bridge: src/heal.cpp
+namespace wb { int forge_levels(uint16_t t); }   // Crimson Bridge: src/forge.cpp (refine levels in the item data)
 namespace wb { bool tbl_ready(const char* name); }   // Crimson Bridge: src/tables.cpp (1.0.9 catalog waits for icon names)
 
 namespace wb { bool custom_loc_text(uintptr_t provider, char* out, size_t n); }   // Crimson Bridge custom_item.cpp
@@ -6453,13 +6454,10 @@ namespace trinity::game
                     if (!KeyForType(tid, key, sizeof(key)) || !key[0]) continue;
                     DisplayNameForType(tid, name, sizeof(name));
                     const char* cat = DeduceCategoryFromItem(key, name);
-                    if (!cat || !cat[0]) continue;
-
-                    if ((strstr(cat, "Weapon") || strstr(cat, "Dagger") || strstr(cat, "Shield") ||
-                         strstr(cat, "Armor") || strstr(cat, "Helm") || strstr(cat, "Glove") ||
-                         strstr(cat, "Boot") || strstr(cat, "Cloak") || strstr(cat, "Necklace") ||
-                         strstr(cat, "Earring") || strstr(cat, "Ring")) &&
-                        !strstr(cat, "Tool") && !strstr(name, "Pickaxe") && !strstr(name, "Lantern"))
+                    // Gear = the item data has refine levels (quest items, abyss gear and riding gear have 1).
+                    // Tools have refine rows too but the game never refines them.
+                    const int levels = wb::forge_levels(tid);
+                    if (levels > 1 && !(cat && strstr(cat, "Tool")) && !strstr(name, "Pickaxe") && !strstr(name, "Lantern"))
                     {
                         if (!sourceStillCurrent()) return;
                         uint16_t liveTid = 0, currentLevel = 0;
@@ -6467,9 +6465,12 @@ namespace trinity::game
                         if (!Read16(slot + kOff_InvSlot_TypeId, &liveTid) || liveTid != tid ||
                             !Read64(slot + kOff_InvSlot_Quantity, &liveQty) || liveQty != qty ||
                             !Read64(slot + kOff_ItemVal_InstanceId, &liveInst) || liveInst != inst) continue;
-                        if (!Read16(slot + kOff_ItemVal_RefineLevel, &currentLevel) || currentLevel == level) continue;
+                        // Items carry their own number of refine levels (0..n-1); a level past the last
+                        // one indexes past the item's enchant table. Clamp per item.
+                        const uint16_t target = static_cast<uint16_t>(level < levels - 1 ? level : levels - 1);
+                        if (!Read16(slot + kOff_ItemVal_RefineLevel, &currentLevel) || currentLevel == target) continue;
                         if (!Player::Ready() || IsTransactionActive()) return;
-                        if (Write16(slot + kOff_ItemVal_RefineLevel, static_cast<uint16_t>(level)))
+                        if (Write16(slot + kOff_ItemVal_RefineLevel, target))
                             ++count;
                     }
                 }
@@ -6489,5 +6490,47 @@ namespace trinity::game
         if (modifiedCount) *modifiedCount = count;
         LOG("inventory: Refined %d bag items to +%d; queued refinement for %d equipped pieces.", count, level, eqQueued);
         return count > 0 || eqQueued > 0;
+    }
+
+    int Inventory::ProbeRefine(uint16_t typeId, char* out, size_t outSize)
+    {
+        if (!out || !outSize) return 0;
+        out[0] = 0;
+        int found = 0;
+        size_t used = 0;
+        const uintptr_t stride = SlotStride();
+        const uintptr_t holders[2] = { CurrentHolder(), ServerHolder() };
+        for (int realm = 0; realm < 2; ++realm)
+        {
+            const uintptr_t h = holders[realm];
+            if (h < kMinPointer || !HolderLooksValid(h)) continue;
+            uintptr_t buckets = 0; uint32_t bcount = 0;
+            if (!ReadPtr(h + kOff_InvHolder_Buckets, &buckets) || buckets < kMinPointer) continue;
+            if (!Read32(h + kOff_InvHolder_Count, &bcount) || bcount == 0 || bcount > 4096) continue;
+            for (uint32_t b = 0; b < bcount; ++b)
+            {
+                uintptr_t bucket = 0, slots = 0; uint16_t scount = 0;
+                if (!ReadPtr(buckets + static_cast<uintptr_t>(b) * 8, &bucket) || bucket < kMinPointer) continue;
+                if (!ReadPtr(bucket + kOff_InvBucket_Slots, &slots) || slots < kMinPointer) continue;
+                if (!Read16(bucket + kOff_InvBucket_Count, &scount) || scount == 0 || scount > 8192) continue;
+                for (uint16_t i = 0; i < scount; ++i)
+                {
+                    const uintptr_t slot = slots + static_cast<uintptr_t>(i) * stride;
+                    uint16_t tid = 0, ref = 0; int64_t inst = 0;
+                    if (!Read16(slot + kOff_InvSlot_TypeId, &tid) || tid != typeId) continue;
+                    Read64(slot + kOff_ItemVal_InstanceId, &inst);
+                    Read16(slot + kOff_ItemVal_RefineLevel, &ref);
+                    ++found;
+                    if (used < outSize)
+                    {
+                        const int n = snprintf(out + used, outSize - used, "%s b%u i%u %p inst=0x%llX refine=%u; ",
+                            realm ? "server" : "client", b, i, reinterpret_cast<void*>(slot),
+                            static_cast<unsigned long long>(inst), ref);
+                        if (n > 0) used += static_cast<size_t>(n);
+                    }
+                }
+            }
+        }
+        return found;
     }
 }
