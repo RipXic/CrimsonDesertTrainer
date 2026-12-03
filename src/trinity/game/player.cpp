@@ -829,6 +829,22 @@ namespace trinity::game
                 break;
             }
 
+            // Damiane / Oongka in control: the shared possessor still names Kliff as its pawn (+0xD0), so the round trip
+            // above always lands on Kliff. +0xD8 names the body in control now; take it only when that body points back to
+            // the same possessor, carries the in-control byte and has a valid vital chain (otherwise Kliff stays).
+            if (mainPlayerOwner && playerPoss >= kMinPointer)
+            {
+                uintptr_t cur = 0; uint64_t curPoss = 0, curVt = 0; uint8_t inCtl = 0; SelfChain curC;
+                if (ReadPtr(static_cast<uintptr_t>(playerPoss) + kOff_Possessor_Controlled, &cur) && cur != mainPlayerOwner &&
+                    IsEquipmentPointer(cur) && Read64(cur + kOff_Owner_Possessor, &curPoss) && curPoss == playerPoss &&
+                    Read8(cur + kOff_Owner_InControl, &inCtl) && inCtl == 1 && Read64(cur, &curVt) && curVt == anchorVt &&
+                    WalkSelfChain(cur, &curC))
+                {
+                    mainPlayerOwner = cur;
+                    mainC = curC;
+                }
+            }
+
             if (!anchorVt || !mainPlayerOwner || playerPoss < kMinPointer)
             {
                 // Player not yet confirmed. Do NOT track any entities.

@@ -335,6 +335,10 @@ namespace trinity::game
     // wildly - the round-trip is the true single source of truth.
     inline constexpr uintptr_t kOff_Owner_Possessor  = 0xA0; // -> possessor/controller
     inline constexpr uintptr_t kOff_Possessor_Pawn   = 0xD0; // -> back-ref to owner
+    // Crimson Bridge (game 1.0.0.3850, measured switching Kliff <-> Oongka): Kliff, Damiane and Oongka share one
+    // possessor. +0xD0 stays Kliff; +0xD8 is the body in control now, and that body's +0x94 byte is 1 (0 on the others).
+    inline constexpr uintptr_t kOff_Possessor_Controlled = 0xD8;
+    inline constexpr uintptr_t kOff_Owner_InControl      = 0x94;
 
     // The engine's class gate in that accessor is NOT the +0x48 objType word
     // (which on the LIVE player flickers 0/3/8 and is unusable): it reads the

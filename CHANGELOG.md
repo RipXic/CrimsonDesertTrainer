@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.16 beta - 2026-12-03
+Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- Auto counter and auto parry did nothing while you played Damiane or Oongka. The trainer always thought Kliff was the
+  character in control: all three share one controller in the game, and the trainer followed the part of it that
+  always points to Kliff. It now follows the character you actually switched to (hold F1), so attacks aimed at Damiane
+  or Oongka count as aimed at you. Auto counter tested in fights as Damiane and Oongka. Reported on Discord.
+
 ## 1.0.15 beta - 2026-12-03
 Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
 
