@@ -45,8 +45,18 @@ void keep_items_set(bool on) { g_keep_on = on; g_rebase = true; g_calm = 0; }
 bool keep_items_on() { return g_keep_on; }
 uint64_t keep_items_restored() { return g_restored; }
 
-static bool excluded_storage(const char* n) {
-    return !n || _stricmp(n, "Invisible") == 0 || _stricmp(n, "Quest Items") == 0;
+// Quest Items and the hidden storage are never touched. Decided by the engine key, so a localised storage name
+// can't let them through. Cached per storage type.
+static bool excluded_storage(uint16_t stype) {
+    static std::map<uint16_t, bool> cache;
+    auto it = cache.find(stype); if (it != cache.end()) return it->second;
+    char key[64]{};
+    // An unreadable key (the storage table does not resolve on game 3850) means "not excluded", the same as 1.0.14,
+    // where the name check never matched there either.
+    const bool ex = Inventory::StorageKeyOfType(stype, key, sizeof key) && key[0] &&
+                    (_stricmp(key, "Quest") == 0 || _stricmp(key, "InvisibleInventory") == 0);
+    cache[stype] = ex;
+    return ex;
 }
 
 static bool stackable(uint16_t t) {
@@ -64,7 +74,6 @@ static bool inv_ready() {
     __try { return Inventory::Ready() && Inventory::EditsPersist(); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
-struct Where { int st, cat, idx; int64_t qty; };
 
 void keep_items_tick() {
     static ULONGLONG last = 0;
@@ -78,24 +87,26 @@ void keep_items_tick() {
     std::unique_lock<std::mutex> lk(g_inv_ui_mtx, std::try_to_lock);
     if (!lk) return;
     if (!inv_ready()) { g_calm = 0; return; }
-    Inventory::ForceRefresh();
+    // 2026-12-03: a raw scan of type ids and quantities only. It used to rebuild the whole Items page model
+    // (names, icons, categories, sorting of every stack) here every 300 ms on the game thread, which stuttered
+    // with big inventories (reported on Nexus).
+    static Inventory::RawStack buf[16384];
+    int storages = 0;
+    const int n = Inventory::ScanStacks(buf, (int)(sizeof buf / sizeof buf[0]), &storages);
+    if (n < 0) { g_calm = 0; return; }
 
     std::map<uint16_t, int64_t> tot;
-    std::map<uint16_t, Where> where;   // the biggest visible stack of each type
-    int storages = 0, stacks = 0;
-    for (int st = 0; st < Inventory::StorageCount(); ++st) {
-        ++storages;
-        if (excluded_storage(Inventory::StorageName(st))) continue;
-        for (int c = 0; c < Inventory::CategoryCount(st); ++c)
-            for (int i = 0; i < Inventory::ItemCount(st, c); ++i) {
-                Inventory::ItemInfo it{};
-                if (!Inventory::GetItemInfo(st, c, i, &it) || !it.typeId || it.typeId == 0xFFFF || it.qty <= 0) continue;
-                ++stacks;
-                if (!stackable(it.typeId)) continue;
-                tot[it.typeId] += it.qty;
-                auto w = where.find(it.typeId);
-                if (w == where.end() || it.qty > w->second.qty) where[it.typeId] = { st, c, i, it.qty };
-            }
+    std::map<uint16_t, const Inventory::RawStack*> where;   // the biggest visible stack of each type
+    int stacks = 0, skipped = 0;
+    for (int k = 0; k < n; ++k) {
+        const Inventory::RawStack& it = buf[k];
+        if (excluded_storage(it.storageType)) { ++skipped; continue; }
+        if (it.typeId == 0xFFFF) continue;
+        ++stacks;
+        if (!stackable(it.typeId)) continue;
+        tot[it.typeId] += it.qty;
+        auto w = where.find(it.typeId);
+        if (w == where.end() || it.qty > w->second->qty) where[it.typeId] = &it;
     }
 
     // shape check: anything that looks like a loading screen / partial read resets the calm counter
@@ -114,7 +125,8 @@ void keep_items_tick() {
             g_types.clear();
             for (auto& kv : tot) g_types[kv.first].base = kv.second;
             g_rebase = false;
-            log("[keep_items] baseline: %d stackable item types", (int)tot.size());
+            log("[keep_items] baseline: %d stackable item types (%d stacks in %d storages, %d in quest/hidden storage)",
+                (int)tot.size(), n, storages, skipped);
         }
         return;
     }
@@ -131,14 +143,14 @@ void keep_items_tick() {
             if (now - s.restored_at < 2000) continue;
             if (++s.recent > 5) { s.given_up = true; s.base = have; log("[keep_items] type %u keeps dropping - left alone", t); continue; }
             const int64_t miss = s.base - have;
-            if (Inventory::SetQuantity(w->second.st, w->second.cat, w->second.idx, w->second.qty + miss)) {
+            if (Inventory::SetStackQuantity(*w->second, w->second->qty + miss)) {
                 s.restored_at = now; g_restored += (uint64_t)miss;
                 log("[keep_items] topped up %lld of type %u (to %lld)", (long long)miss, t, (long long)s.base);
             }
         } else if (have > s.base) {
             if (now - s.restored_at < 10000) {        // a hidden stack came back right after a top-up: undo the excess
                 const int64_t extra = have - s.base;
-                if (w->second.qty - extra >= 1 && Inventory::SetQuantity(w->second.st, w->second.cat, w->second.idx, w->second.qty - extra))
+                if (w->second->qty - extra >= 1 && Inventory::SetStackQuantity(*w->second, w->second->qty - extra))
                     log("[keep_items] took back %lld duplicated of type %u", (long long)extra, t);
             } else s.base = have;                     // real gain (loot, purchase)
         }

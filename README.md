@@ -4,7 +4,7 @@
 [![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-Crimson%20Desert%20Trainer-DA8E35)](https://www.nexusmods.com/crimsondesert/mods/4558)
 [![Latest release](https://img.shields.io/github/v/release/RipXic/CrimsonDesertTrainer?label=latest)](https://github.com/RipXic/CrimsonDesertTrainer/releases/latest)
 
-Source code of **Crimson Desert Trainer 1.0.14 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.06.01 /
+Source code of **Crimson Desert Trainer 1.0.15 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.06.01 /
 build 1.0.0.3850; 2.06.00 / 1.0.0.3840 works too). This is exactly the code of the release on Nexus Mods: `xinput1_4.dll` (the loader) and `native.dll`
 (the trainer).
 
@@ -23,7 +23,8 @@ Pick the **Mod Updates** role there to get a ping for every new version.
 
 | Version | Game version | Release | SHA-256 of the zip |
 |---|---|---|---|
-| **1.0.14 beta** (latest) | 2.06.01 (1.0.0.3850) | [v1.0.14](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.14) | `e142386bf32abab4b07699b8b6f500cc9fadaa8b32476260a14de75b3a490603` |
+| **1.0.15 beta** (latest) | 2.06.01 (1.0.0.3850) | [v1.0.15](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.15) | `704efa8e637f0ca4ab293ab12eccc98b90a62c8a58ab4ae16bd703f52e2efd5a` |
+| 1.0.14 beta | 2.06.01 (1.0.0.3850) | [v1.0.14](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.14) | `e142386bf32abab4b07699b8b6f500cc9fadaa8b32476260a14de75b3a490603` |
 | 1.0.13 beta | 2.06.01 (1.0.0.3850) | [v1.0.13](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.13) | `29aea4c77deeaa9560eccd7165dcf5b42b759f485bca78cb265168c3e44af661` |
 | 1.0.12 beta | 2.06.01 (1.0.0.3850) | [v1.0.12](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.12) | `40351d9fea72040eb71fac2e083120ff0360f6b744658a725604a5751685f7ca` |
 | 1.0.11 beta | 2.06.00 (1.0.0.3840) | [v1.0.11](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.11) | `963e28478ed262d6d0c4dd0f963e21d8e64800511f93e426dc85ebd55bc7b9c9` |
@@ -39,7 +40,7 @@ Pick the **Mod Updates** role there to get a ping for every new version.
 | 1.0.1 beta | 2.06.00 (1.0.0.3840) | [v1.0.1](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.1) | `70a18357e8f2616bc1b91294eb70ad4bd541501cd58db5b0f88effb0da9d982a` |
 | 1.0.0 beta | 2.06.00 (1.0.0.3840) | [v1.0.0](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.0) | `c9eb7eccb1701e204e175d6a68afecc65bd0bd6cf776a4e6289e6a5e31a84190` |
 
-Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.14.zip` in PowerShell.
+Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.15.zip` in PowerShell.
 
 ## Features
 | Page | What it does |
@@ -80,10 +81,10 @@ Requirements: Windows 10/11 x64, Visual Studio 2022 or newer with **Desktop deve
 
 ```
 build.bat
-python package.py 1.0.14
+python package.py 1.0.15
 ```
 `build.bat` builds `bin\native.dll` and `bin\xinput1_4.dll`. `package.py` puts them with `data\` (the panel layout, signatures,
-skin) into `release\package\` and zips it as `release\CrimsonDesertTrainer_1.0.14.zip` - the same layout as the download.
+skin) into `release\package\` and zips it as `release\CrimsonDesertTrainer_1.0.15.zip` - the same layout as the download.
 
 ## Credits
 - **[Trinity](https://github.com/XeTrinityz/Trinity)** by XeTrinityz (MIT), with the vTweak work of

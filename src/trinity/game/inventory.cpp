@@ -3630,6 +3630,66 @@ namespace trinity::game
         return true;
     }
 
+    int Inventory::ScanStacks(RawStack* out, int cap, int* storages)
+    {
+        if (storages) *storages = 0;
+        if (!out || cap <= 0 || !Player::Ready()) return -1;
+        const uintptr_t holder = CurrentHolder();
+        if (!holder) return -1;
+        uintptr_t buckets = 0;
+        uint32_t  bcount  = 0;
+        if (!ReadPtr(holder + kOff_InvHolder_Buckets, &buckets)) return -1;
+        if (!Read32(holder + kOff_InvHolder_Count, &bcount)) return -1;
+        if (buckets < kMinPointer || bcount == 0 || bcount > 4096) return -1;
+
+        const uintptr_t stride = SlotStride();
+        int n = 0;
+        for (uint32_t b = 0; b < bcount && n < cap; ++b)
+        {
+            uintptr_t bucket = 0;
+            if (!ReadPtr(buckets + static_cast<uintptr_t>(b) * 8, &bucket) || bucket < kMinPointer) continue;
+            uint16_t stype = 0, scount = 0;
+            uintptr_t slots = 0;
+            if (!Read16(bucket + kOff_InvBucket_Type, &stype)) continue;
+            if (!ReadPtr(bucket + kOff_InvBucket_Slots, &slots) || slots < kMinPointer) continue;
+            if (!Read16(bucket + kOff_InvBucket_Count, &scount) || scount == 0 || scount > 8192) continue;
+            bool any = false;
+            for (uint16_t i = 0; i < scount && n < cap; ++i)
+            {
+                const uintptr_t slot = slots + static_cast<uintptr_t>(i) * stride;
+                uint16_t tid = 0;
+                int64_t  qty = 0;
+                if (!Read16(slot + kOff_InvSlot_TypeId, &tid) || tid == kInvSlot_EmptyType || tid == 0) continue;
+                if (!Read64(slot + kOff_InvSlot_Quantity, &qty) || qty <= 0) continue;
+                out[n++] = RawStack{ slot, b, i, stype, tid, qty };
+                any = true;
+            }
+            if (any && storages) ++*storages;
+        }
+        return n;
+    }
+
+    bool Inventory::SetStackQuantity(const RawStack& s, int64_t value)
+    {
+        if (value < 0) value = 0;
+        uint16_t tid = 0;
+        int64_t  qty = 0;
+        if (!Read16(s.slot + kOff_InvSlot_TypeId, &tid) || tid != s.typeId) return false;
+        if (!Read64(s.slot + kOff_InvSlot_Quantity, &qty) || qty != s.qty) return false;
+        if (!Write64(s.slot + kOff_InvSlot_Quantity, value)) return false;
+        g_inventoryMutation.fetch_add(1, std::memory_order_release);
+        WriteServerMirror(s.bucketIdx, s.slotIdx, s.typeId, s.qty, value);
+        g_inventoryMutation.fetch_add(1, std::memory_order_release);
+        return true;
+    }
+
+    bool Inventory::StorageKeyOfType(uint16_t storageType, char* out, size_t n)
+    {
+        if (!out || n == 0) return false;
+        out[0] = 0;
+        return StorageKeyForType(storageType, out, n);
+    }
+
     bool Inventory::EditsPersist()
     {
         return HolderLooksValid(CurrentHolder()) || HolderLooksValid(ServerHolder());

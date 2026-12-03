@@ -120,6 +120,26 @@ namespace trinity::game
         // and survives the per-frame reconcile.
         static bool SetQuantity(int st, int cat, int idx, int64_t value);
 
+        // Cheap stack scan for background ticks ("Items don't decrease"): the type id and quantity of
+        // every occupied slot, straight from the client holder. No names, icons, categories or sorting,
+        // and the Items page snapshot is left alone. `out` is filled up to `cap` entries; returns the
+        // number written (-1 = holder not readable). `storages` = buckets that hold at least one stack.
+        struct RawStack
+        {
+            uintptr_t slot;
+            uint32_t  bucketIdx;
+            uint16_t  slotIdx;
+            uint16_t  storageType;
+            uint16_t  typeId;
+            int64_t   qty;
+        };
+        static int  ScanStacks(RawStack* out, int cap, int* storages);
+        // Set a scanned stack's quantity (client + server holder, like SetQuantity). Refused when the
+        // slot no longer holds the same type and quantity it had at scan time.
+        static bool SetStackQuantity(const RawStack& s, int64_t value);
+        // The engine key of a storage type ("Character", "Quest", "InvisibleInventory"...).
+        static bool StorageKeyOfType(uint16_t storageType, char* out, size_t n);
+
         // Clear item (st, cat, idx) from its slot in both holders (typeId ->
         // empty, quantity -> 0).
         static bool RemoveItem(int st, int cat, int idx);

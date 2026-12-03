@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.15 beta - 2026-12-03
+Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- PlayStation controllers (DualSense, DualSense Edge, DualShock 4): the camera and stick sensitivity was far too high
+  with the trainer installed, and the game showed Xbox buttons before the controller was touched. The trainer gave
+  the game a second, virtual Xbox copy of the controller on top of the game's own PlayStation support, so every stick
+  movement counted twice. The game now only sees your real controller; the trainer panel still works with it.
+  Reported on Nexus.
+- Items don't decrease caused FPS drops and stutter. Several times a second it rebuilt the trainer's whole item list
+  (names, pictures, categories, sorting) on the game's own thread, which takes long with a big inventory. It now only
+  reads how many of each item you have. Reported on Nexus.
+
 ## 1.0.14 beta - 2026-12-02
 Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
 

@@ -71,15 +71,14 @@ namespace trinity::hooks
 
     // A distinct detour per module so each can call the matching trampoline
     // (MinHook can't tell us which target a shared detour was invoked for).
+    // Crimson Bridge (2026-12-03): the DualSense / DualShock state is NOT handed to the game here any more. The game
+    // reads PlayStation pads natively, so a synthetic XInput pad on top of that made it apply every stick move twice
+    // (camera sensitivity doubled, Xbox prompts before the pad was touched; reported on Nexus with a DualSense and
+    // a DualSense Edge). The trainer's own reads (XInputReadReal: panel navigation, combos) still include it.
     #define TRINITY_XINPUT_DETOUR(NAME, ORIG)                              \
         static DWORD WINAPI NAME(DWORD i, XINPUT_STATE* s)                 \
         {                                                                  \
             DWORD r = ORIG(i, s);                                          \
-            if (r != ERROR_SUCCESS && i == 0 && dualsense::IsConnected() && s) \
-            {                                                              \
-                if (dualsense::GetState(s))                                \
-                    r = ERROR_SUCCESS;                                     \
-            }                                                              \
             if (r == ERROR_SUCCESS && s && State::Get().menuOpen)          \
                 Neutralize(s);                                             \
             return ApplyForce(r, i, s);                                    \
