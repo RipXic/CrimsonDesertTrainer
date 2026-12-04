@@ -43,6 +43,16 @@ Pick the **Mod Updates** role there to get a ping for every new version.
 
 Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.16.zip` in PowerShell.
 
+## Using a mod manager
+A mod manager can put its own files back into bin64 when it deploys or starts the game, and that can replace or remove
+the trainer's `xinput1_4.dll`. Install the trainer by hand, as the last step:
+
+1. Install and deploy all your other mods with the mod manager first.
+2. Then copy `xinput1_4.dll` and the `CrimsonTrainer` folder into bin64 by hand.
+3. Start the game from Steam, not from the mod manager.
+
+Deployed again in the mod manager later? Copy the trainer files in again afterwards.
+
 ## Linux / Steam Deck (Proton)
 Proton uses its own built-in `xinput1_4.dll` and ignores the trainer's copy in bin64, so the trainer does not load (no
 "Trainer ready", no `trainer.log`). Tell Proton to load the one in the game folder: in Steam right-click Crimson Desert >
