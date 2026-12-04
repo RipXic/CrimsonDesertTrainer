@@ -43,6 +43,23 @@ Pick the **Mod Updates** role there to get a ping for every new version.
 
 Check a zip with `Get-FileHash .\CrimsonDesertTrainer_1.0.16.zip` in PowerShell.
 
+## Linux / Steam Deck (Proton)
+Proton uses its own built-in `xinput1_4.dll` and ignores the trainer's copy in bin64, so the trainer does not load (no
+"Trainer ready", no `trainer.log`). Tell Proton to load the one in the game folder: in Steam right-click Crimson Desert >
+Properties > General, and put this in **Launch Options**:
+
+```
+WINEDLLOVERRIDES="xinput1_4=n,b" %command%
+```
+
+- `%command%` only once, at the very end. Anything after the first `%command%` is passed to the game as text and never
+  reaches Proton.
+- Only one `WINEDLLOVERRIDES`. If you already override another DLL, put both in it, separated by a comma:
+  `WINEDLLOVERRIDES="otherdll,xinput1_4=n,b" %command%`. Other settings (`VKD3D_CONFIG=...`, `PROTON_...=1`) go in front
+  of it, on the same line.
+
+Confirmed working on Linux Mint with Proton Experimental.
+
 ## Features
 | Page | What it does |
 | --- | --- |

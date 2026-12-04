@@ -14,6 +14,12 @@ Install
 5. In game press INSERT to open or close the trainer (controller: LB + D-pad Down).
    Settings > Panel key changes the key; Settings > Language changes the language.
 
+Linux / Steam Deck (Proton): Proton ignores the trainer's xinput1_4.dll until you add this to
+Crimson Desert's Steam Launch Options (right-click the game > Properties > General):
+   WINEDLLOVERRIDES="xinput1_4=n,b" %command%
+%command% only once, at the very end. Already override another DLL? Put both in one
+WINEDLLOVERRIDES, separated by a comma: WINEDLLOVERRIDES="otherdll,xinput1_4=n,b" %command%
+
 Back up your saves first: options that change your character (items, skills, mounts, forge)
 end up in your save because the game saves them itself. The trainer also copies your saves to
 CrimsonTrainer\backups\ every time the game starts.
