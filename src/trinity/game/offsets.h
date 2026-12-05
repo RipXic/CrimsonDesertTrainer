@@ -756,6 +756,15 @@ namespace trinity::game
     // it installed a detour on the wrong target and left the real setter
     // unhooked - the actual root cause of the 2.02 "engine re-stamps vanilla"
     // symptom. Kept only as a reference/warning.
+    // Error 298648703 (eErrNoTryOverExpandInventorySlot = 0x11CD047F): the bag-use
+    // check in sql->expandInventorySlot (3850 @ 0x2F973BA) reads the registered
+    // code global (3850 @ 0x735D6D8):
+    //     mov ebx,[rip+err]; movzx eax,[rsi+14 MaxSlots]; cmp [rcx+12 row max],ax; cmove ebx,0
+    // The trainer clears that global so the error is never raised (inventory.cpp).
+    inline constexpr const char* kSig_OverExpandErrorRead =
+        "8B 1D ?? ?? ?? ?? 0F B7 46 14 66 39 41 12";
+    inline constexpr uint32_t kErr_OverExpandInventorySlot = 298648703u;
+
     inline constexpr const char* kSig_InvSetExpandSlots_Bad20202 =
         "48 89 5C 24 ?? 56 48 83 EC 20 48 8B 41 48 48 8B F2 48 8B D9";
 

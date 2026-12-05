@@ -200,7 +200,7 @@ bool engine_state_set(const std::string& field, double v) {
     State& s = State::Get();
     // the game's own safe limits (Trinity research): slot expansion past 700 / the table max is rejected
     // by the validator with 298648703, so the value is clamped here no matter what the panel sends
-    if (field == "invSlotSizeVal" && v > 700) v = 700;
+    if (field == "invSlotSizeVal" && v > trinity::kInvSlotCapMax) v = trinity::kInvSlotCapMax;
     if (field == "trustMultVal" && v > 25) v = 25;
     if (field == "mountBondMult") v = v < 1 ? 1 : v > 100 ? 100 : v;
     if (field == "counterGapMs") v = v < 100 ? 100 : v > 1500 ? 1500 : v;
@@ -416,7 +416,6 @@ static void build_calls() {
     def("inventory.add_item", "Add an item by type id {type, count}", [](const json& a) { return res(Inventory::AddItem((uint16_t)num(a, "type", 0), num(a, "count", 1)), "add item"); });
     def("inventory.sealed_artifacts", "Add missing sealed artifacts (1-150)", [](const json&) { return ok({ {"added", Inventory::AddMissingSealedArtifacts(150)} }); });
     def("inventory.unlock_bag_sockets", "Open all sockets on gear in the bag", [](const json&) { int n = 0; bool r = Inventory::UnlockAllBagSockets(5, &n); return r ? ok({ {"modified", n} }) : fail("FAILED", "failed"); });
-    def("inventory.refine_probe", "Dev: refine level of every slot of one item type in both holders {type}", [](const json& a) { char buf[4096]; int n = Inventory::ProbeRefine((uint16_t)num(a, "type", 0), buf, sizeof buf); return ok({ {"found", n}, {"slots", buf} }); });
     def("inventory.refine_bag", "Refine all gear in the bag {level}", [](const json& a) { int n = 0; bool r = Inventory::RefineAllBagEquipment((int)num(a, "level", 10), &n); return r ? ok({ {"modified", n} }) : fail("FAILED", "failed"); });
     def("inventory.restore_lost", "Restore every lost/sold quest item", [](const json&) { return ok({ {"restored", Inventory::RestoreAllLostItems()} }); });
     def("inventory.consolidate", "Merge split stacks", [](const json&) { return ok({ {"merged", Inventory::ConsolidateAllItems()} }); });

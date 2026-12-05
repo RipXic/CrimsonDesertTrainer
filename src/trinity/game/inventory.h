@@ -142,7 +142,7 @@ namespace trinity::game
 
         // Clear item (st, cat, idx) from its slot in both holders (typeId ->
         // empty, quantity -> 0).
-        static bool RemoveItem(int st, int cat, int idx);
+        static bool RemoveItem(int st, int cat, int idx, bool record = true);
 
         // Add `qty` of `typeId` to the player's inventory - a genuinely new
         // stack in an empty slot, or a merge onto an existing one, exactly as a
@@ -417,5 +417,7 @@ namespace trinity::game
         static bool RefineAllBagEquipment(int level = 10, int* modifiedCount = nullptr);
         // Dev: every slot of one item type in the client and server holders -> "realm addr inst refine;" lines
         static int ProbeRefine(uint16_t typeId, char* out, size_t outSize);
+        static int ProbeBuckets(char* out, size_t outSize);
+        static void SetPlanFlags(int a7, int a8, int a9);   // dev   // dev: type/used/cap/count/expand per bucket, client + server
     };
 }

@@ -2000,8 +2000,8 @@ namespace trinity::game
             // the transaction validator rejects the transaction with eErrNoTryOverExpandInventorySlot
             // (Error 298648703 / 0x11CD047F).
             // - On vanilla: maxSlots in table is 240.
-            // Dynamically clamp value to live table maxSlots (hard ceiling 700).
-            const uint16_t safeMax = (maxSlots > 0 && maxSlots <= 700) ? maxSlots : 700;
+            // Dynamically clamp value to live table maxSlots (hard ceiling kInvSlotCapMax).
+            const uint16_t safeMax = (maxSlots > 0 && maxSlots <= kInvSlotCapMax) ? maxSlots : kInvSlotCapMax;
             if (value > safeMax)
                 value = safeMax;
 
@@ -2065,7 +2065,7 @@ namespace trinity::game
                                 Read16(bucket + kOff_InvBucket_ExpandSlots, &curExpand);
                                 defSlots = (curCap >= curExpand) ? static_cast<uint16_t>(curCap - curExpand) : 0;
                                 uint16_t targetCap = static_cast<uint16_t>(st.invSlotSizeVal);
-                                if (targetCap > 700) targetCap = 700;
+                                if (targetCap > kInvSlotCapMax) targetCap = kInvSlotCapMax;
                                 expand   = (static_cast<int>(targetCap) > defSlots)
                                            ? static_cast<uint16_t>(targetCap - defSlots) : 0;
                                 UpsertOrigExpand(bucket, type, count);
@@ -2246,6 +2246,14 @@ namespace trinity::game
         uintptr_t FindTableGlobal(const char* name, bool indirect = false)
         {
             if (const uintptr_t lz_ = ::wb::tbl_compat_global(name)) return lz_;   // Crimson Bridge: lazy tables (3840+), src/tables.cpp
+            {
+                // Lazy tables are named after their manager class ("inventoryinfo"), the old
+                // lookups use the short name ("Inventory") - without this the storage table
+                // never resolves (storages show as "Storage #N", the Camp storage is not found).
+                char longName[96];
+                snprintf(longName, sizeof(longName), "%sinfo", name);
+                if (const uintptr_t lz2 = ::wb::tbl_compat_global(longName)) return lz2;
+            }
             TableHunt hunt{ name, indirect, 0 };
             mem::FindPatternIf(indirect ? kSig_MovR8Rip : kSig_LeaR8Rip, &IsTableRef, &hunt);
             if (hunt.fn)
@@ -3131,7 +3139,7 @@ namespace trinity::game
                         Read16(bucket + kOff_InvBucket_ExpandSlots, &curExpand);
                         defSlots = (curCap >= curExpand) ? static_cast<uint16_t>(curCap - curExpand) : 0;
                         uint16_t targetCap = static_cast<uint16_t>(value);
-                        if (targetCap > 700) targetCap = 700;
+                        if (targetCap > kInvSlotCapMax) targetCap = kInvSlotCapMax;
                         expand   = (static_cast<int>(targetCap) > defSlots)
                                    ? static_cast<uint16_t>(targetCap - defSlots) : 0;
                     }
@@ -3153,7 +3161,17 @@ namespace trinity::game
                 }
                 else if (!FindOrigBucketCap(bucket, type, &expand))
                 {
-                    continue; // never touched this bucket - leave it alone
+                    // Not touched in this game run, but the cap can still be above the
+                    // game's own limit: raised in an earlier run and kept by the save.
+                    // Put it back to the storage's max (InventoryInfo row), never below
+                    // the slots already in use so no item is pushed out.
+                    uint16_t maxS = 0, cap = 0, used = 0;
+                    if (!StorageSlotsForType(type, &defSlots, &maxS) || maxS == 0) continue;
+                    if (!Read16(bucket + kOff_InvBucket_MaxSlots, &cap)) continue;
+                    Read16(bucket + kOff_InvBucket_UsedSlots, &used);
+                    const uint16_t target = (used > maxS) ? used : maxS;
+                    if (cap <= target || target < defSlots) continue;
+                    expand = static_cast<uint16_t>(target - defSlots);
                 }
                 else
                 {
@@ -3208,7 +3226,7 @@ namespace trinity::game
                 s_tableMaxCaptured = true;
             }
 
-            const uint16_t targetM = enable ? ((value > 700) ? 700 : value) : 0;
+            const uint16_t targetM = enable ? ((value > kInvSlotCapMax) ? kInvSlotCapMax : value) : 0;
             bool any = false;
             for (uint32_t row = 0; row < count; ++row)
             {
@@ -3231,7 +3249,7 @@ namespace trinity::game
     bool Inventory::SetAllSlotSizes(bool enable, int value)
     {
         if (value < 1) value = 1;
-        if (value > 700) value = 700;
+        if (value > kInvSlotCapMax) value = kInvSlotCapMax;
         const uint16_t v = static_cast<uint16_t>(value);
 
         bool any = false;
@@ -3376,10 +3394,44 @@ namespace trinity::game
         }
     }
 
+    // Error 298648703 (eErrNoTryOverExpandInventorySlot) block. Every place the
+    // game raises it copies the code from ONE registered global; with that
+    // global at 0 the raise sites hand back "no error" and the transaction goes
+    // on instead of logging the player out. Found from the bag-use check
+    // (sql->expandInventorySlot), which raises it whenever a storage cap is not
+    // exactly the InventoryInfo max - always the case with Max slots on.
+    // Re-checked every second: the game registers its error codes itself, so a
+    // late registration would put the value back.
+    static void BlockOverExpandError()
+    {
+        static uintptr_t s_global = 0;
+        static bool s_tried = false, s_told = false;
+        static ULONGLONG s_last = 0;
+        const ULONGLONG now = GetTickCount64();
+        if (now - s_last < 1000) return;
+        s_last = now;
+        if (!s_tried)
+        {
+            s_tried = true;
+            if (const uintptr_t site = mem::FindPattern(kSig_OverExpandErrorRead))
+                s_global = mem::ResolveRipAt(site, 6);
+            if (!s_global)
+                LOG_WARN("inventory: Error 298648703 block not available on this game version.");
+        }
+        uint32_t v = 0;
+        if (!s_global || !Read32(s_global, &v) || v != kErr_OverExpandInventorySlot) return;
+        if (Write32(s_global, 0) && !s_told)
+        {
+            s_told = true;
+            LOG("inventory: Error 298648703 blocked (code global @ %p cleared).", reinterpret_cast<void*>(s_global));
+        }
+    }
+
     static void InventoryTickImpl()
     {
         __try
         {
+            BlockOverExpandError();
             const State& st = State::Get();
 
             // Any queued Add Item runs here, on the game thread: unlike every other
@@ -3465,6 +3517,19 @@ namespace trinity::game
             {
                 if (Inventory::SetAllSlotSizes(false, 0))
                     g_slotApplied = false;
+            }
+            else if (!st.invSlotSize && Player::Ready() && !g_commitActive.load(std::memory_order_acquire))
+            {
+                // Max slots off: put caps a save kept from an earlier run back to the
+                // game's own limit (see ApplySlotCapToHolder). Cheap when nothing is
+                // above the limit: one u16 read per bucket every 5 s.
+                static ULONGLONG s_lastClamp = 0;
+                const ULONGLONG now = GetTickCount64();
+                if (now - s_lastClamp >= 5000)
+                {
+                    s_lastClamp = now;
+                    Inventory::SetAllSlotSizes(false, 0);
+                }
             }
         }
         __except (EXCEPTION_EXECUTE_HANDLER) {}
@@ -4290,6 +4355,7 @@ namespace trinity::game
         // caller. POD locals only: __try/__except is illegal in a function that
         // needs unwinding, which is also why the realm save/restore lives one
         // level up rather than in an RAII guard.
+        int g_planFlags[3] = { 1, 1, 0 };   // dev: planner flags (a7, a8, a9)
         int AddInRealm(uintptr_t holder, uintptr_t container, uintptr_t bucket,
                        uint16_t typeId, int64_t qty, int64_t id, uintptr_t def, const char* realm)
         {
@@ -4314,7 +4380,7 @@ namespace trinity::game
             {
                 if (used >= maxS)
                 {
-                    const uint16_t targetCap = (used + 64 > 700) ? 700 : static_cast<uint16_t>(used + 64);
+                    const uint16_t targetCap = (used + 64 > kInvSlotCapMax) ? kInvSlotCapMax : static_cast<uint16_t>(used + 64);
                     ApplySlotCapToHolder(holder, true, targetCap);
                 }
             }
@@ -4356,7 +4422,8 @@ namespace trinity::game
                 // capacity corrupts the heap (a delayed, misleading crash).
 
                 oHolderInsert(reinterpret_cast<void*>(holder), &err,
-                              reinterpret_cast<void*>(container), arr, 0, out, 1, 1, 0);
+                              reinterpret_cast<void*>(container), arr, 0, out,
+                              (uint8_t)g_planFlags[0], (uint8_t)g_planFlags[1], (uint8_t)g_planFlags[2]);
                 planned = true;
 
                 if (err == 0)
@@ -4416,8 +4483,10 @@ namespace trinity::game
                         const uintptr_t stride = SlotStride();
                         bool stacked = false;
 
-                        // 1. Stack into existing slot if same typeId
-                        for (uint16_t i = 0; i < scount; ++i)
+                        // 1. Stack into existing slot if same typeId - only for stackable items
+                        //    (gear has max stack 1: each one needs its own slot).
+                        const bool canStack = IsTypeStackable(typeId);
+                        for (uint16_t i = 0; canStack && i < scount; ++i)
                         {
                             const uintptr_t s = slots + static_cast<uintptr_t>(i) * stride;
                             uint16_t sTid = 0;
@@ -5661,7 +5730,14 @@ namespace trinity::game
         if (!DefForRow(g_itemTableGlobal, typeId, &def)) return false; // unknown item
         {
             std::lock_guard<std::mutex> lk(g_singleAddMutex);
-            g_singleAddQueue.push_back({ typeId, qty });
+            if (qty > 1 && !IsTypeStackable(typeId))
+            {
+                // Gear does not stack: one add (own slot, own instance) per item.
+                const int64_t n = (qty > 100) ? 100 : qty;
+                for (int64_t k = 0; k < n; ++k) g_singleAddQueue.push_back({ typeId, 1 });
+            }
+            else
+                g_singleAddQueue.push_back({ typeId, qty });
         }
         g_addState.store(static_cast<int>(AddState::Pending), std::memory_order_release);
         g_addQueuedAt.store(GetTickCount64(), std::memory_order_release);
@@ -5715,14 +5791,14 @@ namespace trinity::game
         return s;
     }
 
-    bool Inventory::RemoveItem(int st, int cat, int idx)
+    bool Inventory::RemoveItem(int st, int cat, int idx, bool record)
     {
         Item* ip = ItemAt(st, cat, idx);
         if (!ip) return false;
         Item& it = *ip;
 
         // Record into Lost & Sold items tracker
-        RecordLostItem(it.typeId, it.qty, it.name, it.key, it.icon, "Deleted via Menu");
+        if (record) RecordLostItem(it.typeId, it.qty, it.name, it.key, it.icon, "Deleted via Menu");
 
         const uintptr_t stride = SlotStride();
 
@@ -6550,6 +6626,34 @@ namespace trinity::game
         if (modifiedCount) *modifiedCount = count;
         LOG("inventory: Refined %d bag items to +%d; queued refinement for %d equipped pieces.", count, level, eqQueued);
         return count > 0 || eqQueued > 0;
+    }
+
+    void Inventory::SetPlanFlags(int a7, int a8, int a9) { g_planFlags[0] = a7; g_planFlags[1] = a8; g_planFlags[2] = a9; }
+
+    int Inventory::ProbeBuckets(char* out, size_t outSize)
+    {
+        if (!out || !outSize) return 0;
+        out[0] = 0; size_t len = 0; int n = 0;
+        const uintptr_t hs[2] = { CurrentHolder(), ServerHolder() };
+        for (int h = 0; h < 2; ++h)
+        {
+            uintptr_t buckets = 0; uint32_t bcount = 0;
+            if (!HolderLooksValid(hs[h]) || !ReadPtr(hs[h] + kOff_InvHolder_Buckets, &buckets) ||
+                !Read32(hs[h] + kOff_InvHolder_Count, &bcount) || bcount > 4096) continue;
+            for (uint32_t b = 0; b < bcount && len + 120 < outSize; ++b)
+            {
+                uintptr_t bk = 0; if (!ReadPtr(buckets + b * 8ull, &bk) || bk < kMinPointer) continue;
+                uint16_t ty = 0, used = 0, cap = 0, cnt = 0, ex = 0, d1 = 0, d2 = 0;
+                Read16(bk + kOff_InvBucket_Type, &ty); Read16(bk + kOff_InvBucket_UsedSlots, &used);
+                Read16(bk + kOff_InvBucket_MaxSlots, &cap); Read16(bk + kOff_InvBucket_Count, &cnt);
+                Read16(bk + kOff_InvBucket_ExpandSlots, &ex); Read16(bk + kOff_InvBucket_DeltaRaw, &d1); Read16(bk + kOff_InvBucket_DeltaClamped, &d2);
+                uint16_t rd = 0, rm = 0; const bool row = StorageSlotsForType(ty, &rd, &rm);
+                len += snprintf(out + len, outSize - len, "%s b%u type=%u used=%u cap=%u count=%u expand=%u d16=%u d18=%u row=%d/%d; ",
+                                h ? "server" : "client", b, ty, used, cap, cnt, ex, d1, d2, row ? rd : -1, row ? rm : -1);
+                ++n;
+            }
+        }
+        return n;
     }
 
     int Inventory::ProbeRefine(uint16_t typeId, char* out, size_t outSize)

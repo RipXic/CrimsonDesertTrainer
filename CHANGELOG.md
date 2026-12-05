@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.17 beta - 2026-12-05
+Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- "Error Code 298648703" kicked you to the title screen, often right after finishing a mission. With Bigger storage on,
+  a storage holds more slots than the game's own limit for it, and the game's bag check raised this error the next time
+  it looked. The trainer now blocks that error inside the game, so it no longer logs you out. Tested with up to 1000
+  slots; the trainer still allows at most 700. Reported on Discord and Nexus.
+- Bigger storage did not go back after a restart. Turning it off only restored storages changed in the same game session,
+  and the game keeps the bigger size in your save. Turning it off now puts every storage back to the game's own limit,
+  also after a restart - never below what you already carry, so no item is lost (the game may then show the bag as
+  over-full until you free some space). Reported on Nexus.
+- Storages showed as "Storage #N" with "?" icons and the Camp page could not find your camp on 2.06.01: the trainer
+  looked up the game's storage list under an old name. Storages show their real names again and the Camp page works.
+  Reported on Nexus.
+- Items > Add item stacked weapons and armour: adding the same weapon twice gave one slot with "2" instead of two items.
+  Gear now gets its own slot for every piece; normal items (food, materials) still stack.
+
 ## 1.0.16 beta - 2026-12-03
 Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
 
