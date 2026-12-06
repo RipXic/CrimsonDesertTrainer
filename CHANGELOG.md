@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.18 beta - 2026-12-05
+Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
+
+### Fixed
+- Items, Add item and Forge did not work next to the mod "Better Loot Feed and Tooltips" (ItemPricesAndTypes.asi): item
+  names were missing and the item list never loaded. That mod hooks the game's item table lookup, and the trainer did
+  not recognise the lookup with the hook on it. The trainer now finds it either way, and both mods work together.
+  Reported on Nexus.
+
 ## 1.0.17 beta - 2026-12-05
 Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
 

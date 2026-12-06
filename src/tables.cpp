@@ -96,8 +96,15 @@ void scan() {
                                       0x48, 0x83, 0xEC, 0x30, 0x8B, 0xEA, 0x48, 0x8B, 0xF1, 0x3B, 0x51, 0x20, 0x0F, 0x83 };
     static const uint8_t kShape2[] = { 0x48, 0x8B, 0x49, 0x08, 0xE8 };
     static const uint8_t kG[] = { 0x44, 0x0F, 0xB7, 0xC5, 0x48, 0x8D, 0x54, 0x24, 0x48, 0x48, 0x8B, 0xCE, 0xE8 };
+    // Another mod may have hooked a GetRow (ItemPricesAndTypes.asi hooks the iteminfo one with MinHook): its first
+    // instruction (the 5-byte mov [rsp+8],rbx) is then a 5-byte jmp to that mod's detour, and the rest is unchanged.
+    // Accept that too - calling the function still runs the game's GetRow behind the other mod's hook.
+    int hookedRows = 0;
     for (auto& rg : code) for (size_t i = rg.first; i + 0x200 < rg.second; ++i) {
-        if (b[i] != 0x48 || memcmp(b + i, kShape, sizeof kShape) || memcmp(b + i + 0x22, kShape2, sizeof kShape2)) continue;
+        if (b[i] != 0x48 && b[i] != 0xE9) continue;
+        const bool hooked = b[i] == 0xE9;
+        if (memcmp(b + i + (hooked ? 5 : 0), kShape + (hooked ? 5 : 0), sizeof kShape - (hooked ? 5 : 0)) || memcmp(b + i + 0x22, kShape2, sizeof kShape2)) continue;
+        if (hooked) ++hookedRows;
         std::string nm;
         for (size_t k = i + 0x30; k < i + 0x180 && nm.empty(); ++k)
             if (b[k] == 0x44 && !memcmp(b + k, kG, sizeof kG)) { auto it = loaderName.find((uintptr_t)(k + 17 + rel32(k + 13))); if (it != loaderName.end()) nm = it->second; }
@@ -125,7 +132,7 @@ void scan() {
     }
     g_scanMs = GetTickCount64() - t0;
     g_state = found ? 1 : 2;
-    log("[tables] lazy tables: %zu loaders, %zu GetRow copies, %d tables with a global (%llu ms)", loaderName.size(), getrowName.size(), found, g_scanMs);
+    log("[tables] lazy tables: %zu loaders, %zu GetRow copies (%d hooked by another mod), %d tables with a global (%llu ms)", loaderName.size(), getrowName.size(), hookedRows, found, g_scanMs);
 }
 
 uintptr_t table_obj(const LazyTbl& t) { const uintptr_t o = rv<uintptr_t>(t.global); return o > 0x10000 ? o : 0; }

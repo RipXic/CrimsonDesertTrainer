@@ -1267,7 +1267,7 @@
      "TribeInfo": true
     },
     "note": "written by the trainer's auto-heal (src/heal.cpp) - only what passed verification; details in heal_report_<ver>.json",
-    "when": 1796047370
+    "when": 1796508717
    },
    "rva": {
     "counter.gate_a": "0xBC0AD8",
