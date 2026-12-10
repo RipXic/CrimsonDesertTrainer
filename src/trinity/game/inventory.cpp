@@ -2413,6 +2413,7 @@ namespace trinity::game
         // resolved by the hook above - same function.
         static const char* kCtorSigs[] = {
             kSig_TrItemValueCtor,
+            kSig_TrItemValueCtor_3850,
             "48 89 5C 24 ? 48 89 4C 24 ? 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC ? 4C 8B",
             "48 89 5C 24 ? 48 89 4C 24 ? 55 56 57 41 54 41 55 41 56 41 57 48 8B EC",
             "48 89 5C 24 ? 48 89 4C 24 ? 55 56 57 41 54 41 55 41 56 41 57 48 83 EC",
@@ -3833,7 +3834,10 @@ namespace trinity::game
             if (!ReadPtr(comp + kOff_EquipComp_Owner, &owner) || owner < kMinPointer) return -1;
 
             if (core::GetGameVersion().revision >= 2800)
+            {
+                if (!g_characterTableGlobal) g_characterTableGlobal = ::wb::tbl_compat_global("characterinfo");
                 return ReadNativeCharacterIdentity(owner, g_characterTableGlobal);
+            }
 
             // TU 2.02 owner+50 is an entity ID, not a party index. A nested
             // subcontainer's coincidental 1..3 must not override its gear identity.
@@ -3973,6 +3977,16 @@ namespace trinity::game
         {
             if (Read32(nestedOwner + kOff_Owner_PartyIndex, &partyIdx) && partyIdx >= 1 && partyIdx <= 3)
                 return static_cast<int>(partyIdx - 1);
+        }
+
+        // Crimson Bridge 2026-12-10 (game 2.07): the character table is named late (RTTI stripped; tables.cpp names it by
+        // its 'Kliff' row), so resolve it lazily. The container may be the owner itself: ReadNativeCharacterIdentity
+        // checks its own chain (owner -> status -> back to owner, key Kliff / Damian / Oongka), no equipment table needed.
+        if (!g_characterTableGlobal) g_characterTableGlobal = ::wb::tbl_compat_global("characterinfo");
+        if (core::GetGameVersion().revision >= 3999 && g_characterTableGlobal)
+        {
+            const int ownId = ReadNativeCharacterIdentity(container, g_characterTableGlobal);
+            if (ownId >= 0) return ownId;
         }
 
         // A raw component is accepted only after the shared table validator.
@@ -4359,7 +4373,7 @@ namespace trinity::game
         int AddInRealm(uintptr_t holder, uintptr_t container, uintptr_t bucket,
                        uint16_t typeId, int64_t qty, int64_t id, uintptr_t def, const char* realm)
         {
-            alignas(16) uint8_t itemVal[kItemVal_Size] = {}; // ZEROED: the ctor
+            alignas(16) uint8_t itemVal[kItemVal_Size + 0x100] = {}; // Crimson Bridge 2.07: headroom (the ctor grew its socket list). ZEROED: the ctor
             // leaves holes (+0x0C, +0x3A, +0x54, +0x8A..) that would otherwise
             // reach the live slot - the game only gets away with an
             // uninitialised buffer because it copy-constructs first.

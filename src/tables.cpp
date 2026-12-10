@@ -137,10 +137,49 @@ void scan() {
 
 uintptr_t table_obj(const LazyTbl& t) { const uintptr_t o = rv<uintptr_t>(t.global); return o > 0x10000 ? o : 0; }
 // g_m held. Loader name first; else name the unnamed tables whose object exists now by their manager class
-// ("pa::FactionNodeInfoManager" -> "factionnodeinfo").
+// ("pa::FactionNodeInfoManager" -> "factionnodeinfo"); on 2.07+ the tables in kByKey by their row key.
+// Game 2.07 (1.0.0.3999) stripped most RTTI names, so the manager class is gone for many tables, and the loader-name
+// match mislabels one (the "knowledgeinfo" loader leads to the FactionNodeInfo table: skills catalog empty, dispatch /
+// Places without their node table). On 2.07+ these tables are named by a row key only they have (the slot's name
+// holder is filled even before the row is loaded); a label that contradicts its key is dropped. first = the key must
+// be row 0's (checked with tables.status {unnamed:true}).
+struct ByKey { const char* table; const char* key; bool first; };
+static const ByKey kByKey[] = {
+    { "characterinfo", "Kliff", false }, { "inventoryinfo", "Money", true },
+    { "itemgroupinfo", "ItemGroup_Category_Equipment", true }, { "statusinfo", "Hp", true },
+    { "levelgimmicksceneobjectinfo", "Quest_Bell", true },   // same GetRow spacing as 3850 (inventory +0x3F0)
+    { "knowledgeinfo", "Knowledge_Hp", true }, { "factionnodeinfo", "Node_Her_Temporary_Camp", true } };
+static const ByKey* by_key(const std::string& want) {
+    if (game_build() < 3999) return nullptr;
+    for (const auto& k : kByKey) if (want == k.table) return &k;
+    return nullptr;
+}
+// 1 = the table holds the key, 0 = it does not, -1 = the game has not created the table object yet
+static int has_key(const LazyTbl* t, const ByKey& kk) {
+    const uintptr_t o = rv<uintptr_t>(t->global); if (o < 0x10000) return -1;
+    const uint32_t cnt = rv<uint32_t>(o + 0x20); const uintptr_t s0 = rv<uintptr_t>(o + 0x18);
+    if (!cnt || cnt > 200000 || s0 < 0x10000) return -1;
+    for (uint32_t i = 0; i < cnt && i < (kk.first ? 1u : 20000u); ++i) {
+        const uintptr_t w = rv<uintptr_t>(s0 + 0x30ull * i + 8); if (w < 0x10000) continue;
+        const uintptr_t p = rv<uintptr_t>(w); if (p < 0x10000) continue;
+        char nm[64] = {}; if (!rd(p, nm, sizeof nm - 1)) continue;
+        if (strcmp(nm, kk.key) == 0) return 1;
+    }
+    return 0;
+}
 LazyTbl* find_tbl(const std::string& want) {
-    auto it = g_tbl.find(want); if (it != g_tbl.end()) return it->second;
-    for (size_t k = 0; k < g_unnamed.size(); ++k) {
+    const ByKey* kk = by_key(want);
+    auto it = g_tbl.find(want);
+    if (it != g_tbl.end()) {
+        LazyTbl* t = it->second;
+        if (!kk || t->fake) return t;                 // already handed out: keep it
+        const int v = has_key(t, *kk);
+        if (v == 1) return t;
+        if (v < 0) return nullptr;                    // not created yet: decide on a later call
+        log("[tables] %s: label dropped - row key '%s' is not in that table (global %s)", want.c_str(), kk->key, hexstr(t->global - game_base()).c_str());
+        g_tbl.erase(it); t->name.clear(); g_unnamed.push_back(t);
+    }
+    if (!kk) for (size_t k = 0; k < g_unnamed.size(); ++k) {   // other builds / tables: by the manager class
         LazyTbl* t = g_unnamed[k];
         const uintptr_t o = rv<uintptr_t>(t->global); if (o < 0x10000) continue;
         std::string c = rtti_class_of(o); if (c.rfind("pa::", 0) == 0) c = c.substr(4);
@@ -149,6 +188,21 @@ LazyTbl* find_tbl(const std::string& want) {
         t->name = c; g_tbl[c] = t; g_unnamed.erase(g_unnamed.begin() + k); --k;
         log("[tables] %s: table found by its manager class (global %s, GetRow %s)", c.c_str(), hexstr(t->global - game_base()).c_str(), hexstr(t->getrow - game_base()).c_str());
         if (c == want) return t;
+    }
+    if (!kk) return nullptr;
+    for (size_t k = 0; k < g_unnamed.size(); ++k) {
+        LazyTbl* t = g_unnamed[k]; if (has_key(t, *kk) != 1) continue;
+        t->name = kk->table; g_tbl[t->name] = t; g_unnamed.erase(g_unnamed.begin() + k);
+        log("[tables] %s: table found by its row key '%s' (global %s, GetRow %s)", kk->table, kk->key, hexstr(t->global - game_base()).c_str(), hexstr(t->getrow - game_base()).c_str());
+        return t;
+    }
+    for (auto i2 = g_tbl.begin(); i2 != g_tbl.end(); ++i2) {   // mislabeled by the loader-name match (not handed out yet)
+        LazyTbl* t = i2->second; if (t->fake) continue;
+        if (const ByKey* own = by_key(i2->first)) if (has_key(t, *own) == 1) continue;   // rightly labeled
+        if (has_key(t, *kk) != 1) continue;
+        log("[tables] %s: table was labeled '%s' - relabeled by its row key '%s' (global %s)", kk->table, i2->first.c_str(), kk->key, hexstr(t->global - game_base()).c_str());
+        g_tbl.erase(i2); t->name = kk->table; g_tbl[t->name] = t;
+        return t;
     }
     return nullptr;
 }
@@ -320,7 +374,19 @@ json tbl_call(const std::string& fn, const json& a) {
             t.push_back({ {"name", kv.first}, {"global", hexstr(kv.second->global - game_base())}, {"getrow", hexstr(kv.second->getrow - game_base())},
                           {"wanted", kv.second->wanted}, {"rows", kv.second->count}, {"loaded", kv.second->next}, {"done", kv.second->done},
                           {"failed", kv.second->failed}, {"reloaded_by_game", kv.second->reloaded} });
-        return ok({ {"lazy", lz}, {"known_tables", g_tbl.size()}, {"unnamed_tables", g_unnamed.size()}, {"scan_ms", g_scanMs}, {"tables", t}, {"pinned_rows", g_rowSlot.size()} });
+        json un = json::array();
+        if (a.value("unnamed", false)) for (LazyTbl* u : g_unnamed) {   // dev: what each unnamed table holds (first row keys)
+            const uintptr_t o = rv<uintptr_t>(u->global); json keys = json::array(); uint32_t cnt = 0;
+            if (o > 0x10000) {
+                cnt = rv<uint32_t>(o + 0x20); const uintptr_t s0 = rv<uintptr_t>(o + 0x18);
+                for (uint32_t i = 0; s0 > 0x10000 && i < cnt && i < 200000 && keys.size() < 4; ++i) {
+                    const uintptr_t w = rv<uintptr_t>(s0 + 0x30ull * i + 8); const uintptr_t p = w > 0x10000 ? rv<uintptr_t>(w) : 0;
+                    char nm[48] = {}; if (p > 0x10000 && rd(p, nm, sizeof nm - 1) && isprint((unsigned char)nm[0])) keys.push_back(nm);
+                }
+            }
+            un.push_back({ {"global", hexstr(u->global - game_base())}, {"getrow", hexstr(u->getrow - game_base())}, {"rows", cnt}, {"keys", keys} });
+        }
+        return ok({ {"lazy", lz}, {"known_tables", g_tbl.size()}, {"unnamed_tables", g_unnamed.size()}, {"scan_ms", g_scanMs}, {"tables", t}, {"pinned_rows", g_rowSlot.size()}, {"unnamed", un} });
     }
     if (fn == "tables.row") {
         const std::string nm = a.value("name", "iteminfo"); const uint32_t i = a.value("index", 0u);

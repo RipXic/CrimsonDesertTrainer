@@ -157,7 +157,22 @@ static uintptr_t vanilla_vt() {
         cand = vt; if (++seen >= 8) break;
     }
     if (seen >= 8) { g_vanilla_vt = cand; log("[custom] LocalizationStringBase vtable %s", hexstr(cand).c_str()); }
-    return seen >= 8 ? cand : 0;
+    if (seen >= 8) return cand;
+    if (seen == 0 && game_build() >= 3999) {   // 2.07 stripped the RTTI name: the vtable (in the exe) nearly every item-name provider has
+        std::map<uintptr_t, int> votes; int total = 0; size_t isz = 0; const uintptr_t ib = game_base(&isz);
+        for (uint32_t i = 0; i < n && i < 3000 && total < 200; ++i) {
+            const uintptr_t row = row_of(i); uintptr_t p = 0, vt = 0; uint32_t off = 0;
+            if (!row || !read_as(row + kRow_Name, p) || p < kMinPtr || !read_as(p + kProv_Off, off) || off == 0xFFFFFFFF || !read_as(p, vt)) continue;
+            if (vt < ib || vt >= ib + isz) continue;
+            ++votes[vt]; ++total;
+        }
+        uintptr_t best = 0; int bn = 0; for (auto& kv : votes) if (kv.second > bn) { bn = kv.second; best = kv.first; }
+        if (total >= 32 && bn * 10 >= total * 9) {
+            g_vanilla_vt = best; log("[custom] LocalizationStringBase vtable %s (2.07: %d of %d item-name providers)", hexstr(best).c_str(), bn, total);
+            return best;
+        }
+    }
+    return 0;
 }
 // provider of a loc field, checked to belong to this row only (key = itemKey<<32 | field)
 static bool provider_of(uintptr_t row, uintptr_t field, uint32_t fid, uintptr_t& prov, std::string& err) {

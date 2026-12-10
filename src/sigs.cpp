@@ -65,7 +65,7 @@ const std::string& game_version_label() {
     static std::string l;
     if (l.empty()) {
         static const std::pair<int, const char*> kKnown[] = { {2474, "1.18.02"}, {2625, "2.00.00"}, {2658, "2.00.01"}, {2692, "2.00.02"},
-                                                             {2760, "2.01.00"}, {2944, "2.03.00"}, {3840, "2.06.00"}, {3850, "2.06.01"} };
+                                                             {2760, "2.01.00"}, {2944, "2.03.00"}, {3840, "2.06.00"}, {3850, "2.06.01"}, {3999, "2.07.00"} };
         const int b = game_build();
         for (auto& k : kKnown) if (k.first == b) { l = std::string(k.second) + " (build " + game_version() + ")"; break; }
         if (l.empty()) l = "build " + game_version();

@@ -18,6 +18,8 @@
 #include "../core/state.h"
 #include "../core/version_detect.h"
 
+namespace wb { uintptr_t heal_rva(const char* id); }   // heal.cpp: build_gate.json rva
+
 namespace trinity::game
 {
     using mem::Write8;
@@ -428,7 +430,8 @@ namespace trinity::game
                     return env;
 
                 uintptr_t ws = 0;
-                if (tu204_) mem::ReadPtr(env.entity + 0xF70, &ws);   // Crimson Bridge: TU 2.04
+                // Crimson Bridge: TU 2.04 +0xF70; game 2.07 (3999): the weather callers read [entity+0xF48] (e.g. 0x140F1E455)
+                if (tu204_) mem::ReadPtr(env.entity + (core::GetGameVersion().revision >= 3999 ? 0xF48 : 0xF70), &ws);
                 else if (!mem::ReadPtr(env.entity + 0xEF0, &ws) || ws < kMinPointer)
                 {
                     if (!mem::ReadPtr(env.entity + 0xEE0, &ws) || ws < kMinPointer)
@@ -439,7 +442,9 @@ namespace trinity::game
                 env.weatherState = ws;
 
                 uintptr_t result = 0;
-                if (!mem::ReadPtr(ws + 0x60, &result) || result < kMinPointer)
+                // Crimson Bridge 2.07 (1.0.0.3999): the weather getters read the node holder at ws+0x38 (was +0x60)
+                const uintptr_t wsNode_ = core::GetGameVersion().revision >= 3999 ? 0x38 : 0x60;
+                if (!mem::ReadPtr(ws + wsNode_, &result) || result < kMinPointer)
                 {
                     if (!mem::ReadPtr(ws + 0x50, &result) || result < kMinPointer)
                         mem::ReadPtr(ws + 0x20, &result);
@@ -601,15 +606,22 @@ namespace trinity::game
         }
 
         // Dynamic weather intensity hooks (Rain, Snow, Dust)
-        mem::InstallHook("world: rain intensity", kSig_WeatherRain,
-                         "Rain control disabled", hkGetRainIntensity,
-                         &oGetRainIntensity, &g_rainIntensityTarget);
-        mem::InstallHook("world: snow intensity", kSig_WeatherSnow,
-                         "Snow control disabled", hkGetSnowIntensity,
-                         &oGetSnowIntensity, &g_snowIntensityTarget);
-        mem::InstallHook("world: dust intensity", kSig_WeatherDust,
-                         "Dust control disabled", hkGetDustIntensity,
-                         &oGetDustIntensity, &g_dustIntensityTarget);
+        // Crimson Bridge: 2.07 patterns first (quiet), then the 2.04-2.06 ones (these log the miss)
+        if (!mem::InstallHook("world: rain intensity (2.07)", kSig_WeatherRain_207, "", hkGetRainIntensity,
+                              &oGetRainIntensity, &g_rainIntensityTarget))
+            mem::InstallHook("world: rain intensity", kSig_WeatherRain,
+                             "Rain control disabled", hkGetRainIntensity,
+                             &oGetRainIntensity, &g_rainIntensityTarget);
+        if (!mem::InstallHook("world: snow intensity (2.07)", kSig_WeatherSnow_207, "", hkGetSnowIntensity,
+                              &oGetSnowIntensity, &g_snowIntensityTarget))
+            mem::InstallHook("world: snow intensity", kSig_WeatherSnow,
+                             "Snow control disabled", hkGetSnowIntensity,
+                             &oGetSnowIntensity, &g_snowIntensityTarget);
+        if (!mem::InstallHook("world: dust intensity (2.07)", kSig_WeatherDust_207, "", hkGetDustIntensity,
+                              &oGetDustIntensity, &g_dustIntensityTarget))
+            mem::InstallHook("world: dust intensity", kSig_WeatherDust,
+                             "Dust control disabled", hkGetDustIntensity,
+                             &oGetDustIntensity, &g_dustIntensityTarget);
         if (!mem::InstallHook("world: wind pack", kSig_WindPack, "",
                               hkWindPack, &oWindPack, &g_windPackTarget))
         {
@@ -634,6 +646,15 @@ namespace trinity::game
                 else
                 {
                     g_pEnvManager = 0;
+                }
+            }
+            if (!g_pEnvManager)
+            {   // Crimson Bridge 2026-12-10: game 2.07 - hand-verified global (build_gate.json rva world.env_manager; all 31
+                // `mov rcx,[rip+X]; mov rax,[rcx]; call [rax+60h]` sites of the exe use it)
+                if (const uintptr_t r_ = ::wb::heal_rva("world.env_manager"))
+                {
+                    g_pEnvManager = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + r_;
+                    LOG("world: EnvManager pointer from the hand-verified address: 0x%llX", g_pEnvManager);
                 }
             }
         }

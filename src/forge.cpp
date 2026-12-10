@@ -44,6 +44,11 @@ static constexpr uintptr_t kEnch_Stride = 0x80;
 static constexpr int kNL = 5;   // list 4 = _equipBuffs (perks): {u16 buffInfo index, pad, u32 level, 8 bytes}
 static constexpr uintptr_t kListOff[kNL] = { 0x08, 0x18, 0x28, 0x38, 0x58 };
 static const char* kListName[kNL] = { "max", "regen", "stat", "level", "perk" };
+// 2026-12-10: entry size per list, from the game's own EnchantData reader (same on 1.0.0.3840 and 2.07 / 3999):
+// max / regen / stat {u16 stat, pad, i64 value} = 16 bytes; level {u16 stat, u8 level, pad} = 4; perk {u16 buff, pad,
+// u32 level} = 8 (stored with `mov [rcx+rdx*4]` / `mov [rcx+rdx*8]`). Up to 1.0.18 Forge wrote every list with 16-byte
+// entries, so the game read half of a perk / level list from padding: junk buff indices -> the 2.07 close ~2 s after Play.
+static constexpr size_t kElem[kNL] = { 16, 16, 16, 4, 8 };
 
 // 2026-11-04 forge crash fix: ONE recursive lock guards all forge state (g_recipes, g_orig, g_allocs, templates,
 // type_of_key cache, forge.perks cache). Every write (forge.set / forge.restore / forge.on / boot apply) runs on the
@@ -177,6 +182,41 @@ static void restore_type(uint16_t t) {
     g_orig.erase(it);
 }
 
+// highest valid key + 1 for a list: stats index StatusInfo, perks index BuffInfo (0xFFFF = table not readable: no check)
+static uint32_t key_limit(int k) {
+    const uint32_t n = row_count(table_mgr(k == 4 ? "buffinfo" : "statusinfo"));
+    return n ? n : 0xFFFF;
+}
+// 2026-12-10: perks Forge may write, with the highest level any vanilla item carries. Built once, from vanilla data
+// (before the first recipe is applied), and kept. On 2.07 a perk no item uses, or a level above that max, closed the game
+// ~13 s after loading a save (AV read 0x34 in the equip-buff setup). Until 1.0.18 the 16-byte entry bug hid this: the
+// game read most perk entries as buff 0 / level 0.
+static std::mutex g_caps_mtx;
+static std::map<uint16_t, int> g_perk_caps;
+static void scan_perks(std::map<uint16_t, std::pair<int, int>>& m, std::map<uint16_t, std::string>* ex) {
+    const uintptr_t mgr = table_mgr("iteminfo"); const uint32_t n = row_count(mgr);
+    for (uint32_t t = 0; t < n; ++t) {
+        const uintptr_t d = row_of(mgr, t); uintptr_t arr; uint32_t c; if (!enchant(d, arr, c)) continue;
+        for (uint32_t L = 0; L < c; ++L) {
+            ListHdr h{}; if (!read_hdr(arr + L * kEnch_Stride + kListOff[4], h) || !h.p || !h.n || h.n > 32) continue;
+            std::vector<uint8_t> e(kElem[4] * h.n); if (!safe_read(h.p, e.data(), e.size())) continue;
+            for (uint32_t i = 0; i < h.n; ++i) {
+                const uint16_t k = *(uint16_t*)&e[kElem[4] * i]; const int lv = (int)*(uint32_t*)&e[kElem[4] * i + 4];
+                auto& r = m[k]; r.first = std::max(r.first, lv); if (L == c - 1) ++r.second;
+                if (ex && !ex->count(k)) (*ex)[k] = row_key(d);
+            }
+        }
+    }
+}
+static int perk_cap(uint16_t k) {                  // 0 = perk not usable on this game version
+    std::lock_guard<std::mutex> lk(g_caps_mtx);
+    if (g_perk_caps.empty()) {
+        std::map<uint16_t, std::pair<int, int>> m; scan_perks(m, nullptr);
+        for (auto& kv : m) if (kv.first != 0xFFFF && kv.second.first > 0 && kv.second.first <= 100) g_perk_caps[kv.first] = kv.second.first;
+        if (!g_perk_caps.empty()) log("[forge] %zu perks usable (levels capped at what vanilla items carry)", g_perk_caps.size());
+    }
+    auto it = g_perk_caps.find(k); return it == g_perk_caps.end() ? 0 : it->second;
+}
 static uint8_t g_level_template[16] = {}, g_perk_template[16] = {};
 static bool g_have_template = false, g_have_perk_template = false;
 
@@ -198,22 +238,33 @@ static bool apply_type(uint16_t t, const Recipe& r, std::string& err) {
             if (!any) continue;
             const ListHdr& van = o->lv[L][k];
             if (van.n > 64) { err = "vanilla stat list looks invalid (n " + std::to_string(van.n) + ") - refused"; return false; }
-            std::vector<std::array<uint8_t, 16>> e(van.n);
-            if (van.n && (!van.p || !safe_read(van.p, e.data(), 16ull * van.n))) continue;
+            const size_t es = kElem[k];
+            std::vector<std::array<uint8_t, 16>> e(van.n);   // working copy: one game entry (es bytes) per 16-byte slot
+            if (van.n) {
+                std::vector<uint8_t> raw(es * van.n);
+                if (!van.p || !safe_read(van.p, raw.data(), raw.size())) continue;
+                for (uint32_t i = 0; i < van.n; ++i) memcpy(e[i].data(), raw.data() + es * i, es);
+            }
             for (auto& b : r.bonus) {
                 if (b.list != k) continue;
+                if (b.key >= key_limit(k)) { err = std::string("unknown ") + (k == 4 ? "perk" : "stat") + " " + std::to_string(b.key) + " on this game version - refused"; return false; }
+                const int cap = k == 4 ? perk_cap(b.key) : 100;
+                if (k == 4 && !cap) {
+                    if (L == 0) log("[forge] type %u: perk %u (%s) skipped - no item carries it on this game version", (unsigned)t, (unsigned)b.key, perk_name(b.key).c_str());
+                    continue;
+                }
                 bool found = false;
                 for (auto& x : e) {
                     if (*(uint16_t*)x.data() != b.key) continue;
                     found = true;
                     if (k == 3) { int v = (int)x[2] + (int)b.val; x[2] = (uint8_t)std::clamp(v, 0, 100); }
-                    else if (k == 4) { int v = (int)*(uint32_t*)(x.data() + 4) + (int)b.val; *(uint32_t*)(x.data() + 4) = (uint32_t)std::clamp(v, 1, 100); if (v <= 0) *(uint16_t*)x.data() = 0xFFFF; }
+                    else if (k == 4) { int v = (int)*(uint32_t*)(x.data() + 4) + (int)b.val; *(uint32_t*)(x.data() + 4) = (uint32_t)std::clamp(v, 1, cap); if (v <= 0) *(uint16_t*)x.data() = 0xFFFF; }
                     else { int64_t v = *(int64_t*)(x.data() + 8) + b.val; *(int64_t*)(x.data() + 8) = std::max<int64_t>(v, 0); }
                 }
                 if (!found && b.val > 0) {
                     std::array<uint8_t, 16> x{};
                     if (k == 3) { if (g_have_template) memcpy(x.data(), g_level_template, 16); x[2] = (uint8_t)std::min<int64_t>(b.val, 100); }
-                    else if (k == 4) { if (g_have_perk_template) memcpy(x.data(), g_perk_template, 16); *(uint32_t*)(x.data() + 4) = (uint32_t)std::min<int64_t>(b.val, 100); }
+                    else if (k == 4) { if (g_have_perk_template) memcpy(x.data(), g_perk_template, 16); *(uint32_t*)(x.data() + 4) = (uint32_t)std::min<int64_t>(b.val, cap); }
                     else *(int64_t*)(x.data() + 8) = b.val;
                     *(uint16_t*)x.data() = b.key;
                     e.push_back(x);
@@ -223,7 +274,7 @@ static bool apply_type(uint16_t t, const Recipe& r, std::string& err) {
             void* mem = VirtualAlloc(nullptr, std::max<size_t>(16 * e.size(), 16), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
             if (!mem) { err = "out of memory"; return false; }
             g_allocs.push_back(mem);
-            memcpy(mem, e.data(), 16 * e.size());
+            for (size_t i = 0; i < e.size(); ++i) memcpy(static_cast<uint8_t*>(mem) + es * i, e[i].data(), es);
             const uintptr_t a = arr + L * kEnch_Stride + kListOff[k];
             ListHdr now{};
             if (!read_hdr(a, now) || now.p != van.p || now.n != van.n) { err = "stat list header unreadable or not vanilla - refused"; return false; }
@@ -286,8 +337,8 @@ static void find_level_template() {
     for (uint32_t i = 0; i < n; ++i) {
         uintptr_t arr; uint32_t c; if (!enchant(row_of(m, i), arr, c)) continue;
         ListHdr h{};
-        if (!g_have_template && read_hdr(arr + kListOff[3], h) && h.p && h.n && safe_read(h.p, g_level_template, 16)) g_have_template = true;
-        if (!g_have_perk_template && read_hdr(arr + kListOff[4], h) && h.p && h.n && safe_read(h.p, g_perk_template, 16)) g_have_perk_template = true;
+        if (!g_have_template && read_hdr(arr + kListOff[3], h) && h.p && h.n && safe_read(h.p, g_level_template, kElem[3])) g_have_template = true;
+        if (!g_have_perk_template && read_hdr(arr + kListOff[4], h) && h.p && h.n && safe_read(h.p, g_perk_template, kElem[4])) g_have_perk_template = true;
         if (g_have_template && g_have_perk_template) return;
     }
 }
@@ -325,10 +376,11 @@ json forge_item_json(uint16_t t, int level) {
     for (int k = 0; k < kNL; ++k) {
         ListHdr h{}; read_hdr(arr + L * kEnch_Stride + kListOff[k], h);
         if (!h.p || !h.n || h.n > 64) continue;
-        std::vector<uint8_t> e(16ull * h.n); if (!safe_read(h.p, e.data(), e.size())) continue;
+        const size_t es = kElem[k];
+        std::vector<uint8_t> e(es * h.n); if (!safe_read(h.p, e.data(), e.size())) continue;
         for (uint32_t i = 0; i < h.n; ++i) {
-            const uint16_t key = *(uint16_t*)&e[16 * i];
-            const int64_t v = k == 3 ? e[16 * i + 2] : k == 4 ? *(uint32_t*)&e[16 * i + 4] : *(int64_t*)&e[16 * i + 8];
+            const uint16_t key = *(uint16_t*)&e[es * i];
+            const int64_t v = k == 3 ? e[es * i + 2] : k == 4 ? *(uint32_t*)&e[es * i + 4] : *(int64_t*)&e[es * i + 8];
             const char* lab = k == 4 ? nullptr : stat_label(key);
             st.push_back({ {"list", k}, {"kind", kListName[k]}, {"key", key}, {"stat", k == 4 ? perk_name(key) : stat_name(key)}, {"label", lab ? lab : ""}, {"value", v} });
         }
@@ -375,19 +427,7 @@ static json forge_call_impl(const std::string& fn, const json& a) {   // caller 
         if (cache.is_null() || a.value("rebuild", false)) {
             std::map<uint16_t, std::pair<int, int>> m;   // idx -> (max level, item count)
             std::map<uint16_t, std::string> ex;
-            const uintptr_t mgr = table_mgr("iteminfo"); const uint32_t n = row_count(mgr);
-            for (uint32_t t = 0; t < n; ++t) {
-                const uintptr_t d = row_of(mgr, t); uintptr_t arr; uint32_t c; if (!enchant(d, arr, c)) continue;
-                for (uint32_t L = 0; L < c; ++L) {
-                    ListHdr h{}; if (!read_hdr(arr + L * kEnch_Stride + kListOff[4], h) || !h.p || !h.n || h.n > 32) continue;
-                    std::vector<uint8_t> e(16ull * h.n); if (!safe_read(h.p, e.data(), e.size())) continue;
-                    for (uint32_t i = 0; i < h.n; ++i) {
-                        const uint16_t k = *(uint16_t*)&e[16 * i]; const int lv = (int)*(uint32_t*)&e[16 * i + 4];
-                        auto& r = m[k]; r.first = std::max(r.first, lv); if (L == c - 1) ++r.second;
-                        if (!ex.count(k)) ex[k] = row_key(d);
-                    }
-                }
-            }
+            scan_perks(m, &ex);
             cache = json::array();
             for (auto& kv : m) cache.push_back({ {"key", kv.first}, {"name", perk_name(kv.first)}, {"max_level", kv.second.first > 100 ? 1 : kv.second.first}, {"items", kv.second.second}, {"example", ex[kv.first]} });
         }

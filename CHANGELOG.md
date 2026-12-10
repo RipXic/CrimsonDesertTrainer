@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.19 beta - 2026-12-10
+Game version 2.07.00 (build 1.0.0.3999). Made and tested for the 2.07.00 game update only.
+
+### Fixed - game update 2.07.00
+- The trainer works again on game version 2.07.00. The update removed internal names the trainer used to find several
+  game tables, and moved some game code. The trainer now finds the tables by their contents and uses checked addresses
+  for the moved code. This brings back:
+  - Auto parry / auto counter / perfect parry and evade.
+  - Weather and wind (fog, clouds and wind were not changing), time freeze and set time, game speed.
+  - Skill lending (the skill list was empty), dispatch missions (camp), Places and Nexus travel.
+  - Trust / friendly, pets, mounts, riding mounts and the dragon in town, counter unblockables.
+  - Equipment / dye, super invisibility, custom item names.
+- Forge closed the game a few seconds after loading a save on 2.07.00. Forge saved perks and level stats in the wrong
+  size, so the game read most of them as empty - harmless before 2.07.00, but now some of them reached the game as
+  perks it has no data for. Forge now writes them the way the game stores them.
+- Forge: perks are now limited to the perks that real items in the game carry, at most at the highest level those
+  items have. Saved recipes with other perks still load: those perks are skipped (listed in trainer.log) and the
+  levels are lowered to the game's maximum. Stats (HP, attack, defense, speed, resistances) are not affected.
+
 ## 1.0.18 beta - 2026-12-05
 Game version 2.06.01 (build 1.0.0.3850). Also works on 2.06.00 (build 1.0.0.3840).
 

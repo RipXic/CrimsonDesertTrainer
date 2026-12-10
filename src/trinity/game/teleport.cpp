@@ -659,13 +659,19 @@ namespace trinity::game
 
         bool InstallAuthoritativeSetPinHook(uintptr_t target)
         {
-            static const uint8_t kExpected[16] = {
+            // Crimson Bridge 1.0.0.3999 (2.07): the clicked-coordinate field moved (+0x5B0 on 2.04-2.06, +0x798 now).
+            // The field offset is read from the game's own `vmovups xmm0, [rdi+disp32]`, so the pattern wildcards it.
+            uint8_t kExpected[16] = {
                 0xC5, 0xF8, 0x10, 0x87, 0xB0, 0x05, 0x00, 0x00,
                 0xC5, 0xF8, 0x11, 0x83, 0xF8, 0x01, 0x00, 0x00
             };
             InlineHook hook{ target, 16 };
-            if (memcmp(reinterpret_cast<const void*>(target), kExpected, hook.length) != 0)
+            const auto* tb = reinterpret_cast<const uint8_t*>(target);
+            if (memcmp(tb, kExpected, 4) != 0 || memcmp(tb + 8, kExpected + 8, 8) != 0 || tb[6] != 0 || tb[7] != 0)
                 return false;
+            memcpy(kExpected + 4, tb + 4, 4);
+            uint32_t fieldOff = 0; memcpy(&fieldOff, tb + 4, 4);
+            const uint32_t fieldOffZ = fieldOff + 8;
 
             hook.stub = AllocateNear(target, 160);
             if (hook.stub == nullptr) return false;
@@ -688,7 +694,7 @@ namespace trinity::game
             AppendBytes(code, { 0x48, 0x89, 0x01 });
 
             // mov rax, [rdi + 0x5F0] (X, Y floats)
-            AppendBytes(code, { 0x48, 0x8B, 0x87, 0xB0, 0x05, 0x00, 0x00 });
+            AppendBytes(code, { 0x48, 0x8B, 0x87 }); AppendVal(code, fieldOff);
 
             // mov rcx, &g_destMarkerXY; mov [rcx], rax
             AppendBytes(code, { 0x48, 0xB9 });
@@ -696,7 +702,7 @@ namespace trinity::game
             AppendBytes(code, { 0x48, 0x89, 0x01 });
 
             // mov eax, [rdi + 0x5F8] (Z float)
-            AppendBytes(code, { 0x8B, 0x87, 0xB8, 0x05, 0x00, 0x00 });
+            AppendBytes(code, { 0x8B, 0x87 }); AppendVal(code, fieldOffZ);
 
             // mov rcx, &g_destMarkerZ; mov [rcx], eax
             AppendBytes(code, { 0x48, 0xB9 });
@@ -721,7 +727,7 @@ namespace trinity::game
 
             // original instructions:
             // vmovups xmm0, [rdi + 0x5F0]
-            AppendBytes(code, { 0xC5, 0xF8, 0x10, 0x87, 0xB0, 0x05, 0x00, 0x00 });
+            AppendBytes(code, { 0xC5, 0xF8, 0x10, 0x87 }); AppendVal(code, fieldOff);
             // vmovups [rbx + 0x1F8], xmm0
             AppendBytes(code, { 0xC5, 0xF8, 0x11, 0x83, 0xF8, 0x01, 0x00, 0x00 });
 
@@ -2518,6 +2524,8 @@ namespace trinity::game
         // Non-fatal if missing: position tracking still works, the fast-travel
         // menu just stays empty (logged).
         uintptr_t travel = mem::FindPattern(kSig_TravelToNode);
+        if (!travel)
+            travel = mem::FindPattern(kSig_TravelToNode_TU206);
         if (!travel)
             travel = mem::FindPattern(kSig_TravelToNode_TU201);
         if (!travel)

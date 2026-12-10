@@ -471,7 +471,10 @@ namespace trinity::game
     // so we pass nullptr. It validates nodeIndex < nodeCount then triggers travel.
     //   char sub_505140(void* /*ignored*/, int sceneId, unsigned nodeIndex)
     // TU 2.03.00 Fast Travel trigger (unique match @ 0x1406550b0):
+    // Crimson Bridge: 2.07 (1.0.0.3999) - same arguments (rcx, scene edx, node r8d, flag r9d), new frame
     inline constexpr const char* kSig_TravelToNode =
+        "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 48 89 4C 24 08 55 41 56 41 57 48 8D AC 24 60 FE FF FF 48 81 EC A0 02 00 00 41 8B F9 45 8B F0 8B F2 33 DB";
+    inline constexpr const char* kSig_TravelToNode_TU206 =
         "48 89 5C 24 10 48 89 74 24 18 48 89 4C 24 08 55 57 41 54 41 56 41 57 48 8D AC 24 70 FE FF FF 48 81 EC 90 02 00 00 41 8B F9 45 8B F8 8B F2 33 DB";
 
     // TU 2.01.00 / TU 2.02.00 Fast Travel trigger (kept for fallback):
@@ -629,7 +632,7 @@ namespace trinity::game
     // Directly captures the player's map click destination pin placement:
     // rbx = authoritative destination marker controller, [rdi + 0x5F0] = clicked world coordinate float[3]
     inline constexpr const char* kSig_Authoritative_SetPin =
-        "C5 F8 10 87 B0 05 00 00 C5 F8 11 83 F8 01 00 00";
+        "C5 F8 10 87 ?? ?? 00 00 C5 F8 11 83 F8 01 00 00";   // Crimson Bridge: field +0x5B0 (2.04-2.06) / +0x798 (2.07), read by the hook
 
     // Authoritative destination pin clear site in sub_140718BD0 / sub_140718C36
     // Intercepts the engine clearing/cancelling the destination marker pin:
@@ -1046,7 +1049,10 @@ namespace trinity::game
 
     // TrItemValue ctor (TU 2.01 verified @ 0x14234F210): void f(itemVal, u16* typeId, i64 qty).
     // Self-contained - fills subtype/durability/flags/sub-lists from the item
+    // Crimson Bridge: 2.07 (1.0.0.3999) frame 0x80 (sub rsp, imm32) - the frame size is wildcarded via the alt in inventory.cpp
     inline constexpr const char* kSig_TrItemValueCtor =
+        "48 89 5C 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 81 EC 80 00 00 00 4C 8B FA 4C 8B F1 48 C7 01 FF FF FF FF 0F B7 02 66 89 41 08";
+    inline constexpr const char* kSig_TrItemValueCtor_3850 =
         "48 89 5C 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 4C 8B FA 4C 8B F1 48 C7 01 FF FF FF FF 0F B7 02 66 89 41 08";
 
     // Legacy (TU 1.14 - 1.18.02) TrItemValue ctor
@@ -1564,6 +1570,15 @@ namespace trinity::game
 
     inline constexpr const char* kSig_WeatherDust =
         "48 8B 41 60 41 B8 48 00 00 00 48 85 C0 41 B9 60 01 00 00 48 8D 50 20 B8 D4 01 00 00";
+
+    // Crimson Bridge: 2.07 (1.0.0.3999) - the weather state moved to +0x38 of the env object (was +0x60); the node fields
+    // (+0x170 rain, +0x16C snow, +0x160 / +0x1D4 dust) are unchanged. world.cpp tries these when the 2.04-2.06 ones miss.
+    inline constexpr const char* kSig_WeatherRain_207 =
+        "48 8B 51 38 4C 8B D1 48 85 D2 B9 48 00 00 00 48 8D 42 20 48 0F 44 C1 4C 8B 08 49 8B 42 30 4D 8D 81 70 01 00 00";
+    inline constexpr const char* kSig_WeatherSnow_207 =
+        "48 8B 51 38 4C 8B D1 48 85 D2 B9 48 00 00 00 48 8D 42 20 48 0F 44 C1 4C 8B 08 49 8B 42 30 4D 8D 81 6C 01 00 00";
+    inline constexpr const char* kSig_WeatherDust_207 =
+        "48 8B 41 38 41 B8 48 00 00 00 48 85 C0 41 B9 60 01 00 00 48 8D 50 20 B8 D4 01 00 00";
 
     // TU 2.01+ WindPack (unique match @ 0x143CC9B10)
     inline constexpr const char* kSig_WindPack =

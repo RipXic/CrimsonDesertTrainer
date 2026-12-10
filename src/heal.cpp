@@ -351,7 +351,9 @@ static bool fixed_by_hand(const json& f) {
     for (auto& r : f["reasons"]) {
         const std::string t = r.is_string() ? r.get<std::string>() : std::string();
         const size_t c = t.find(':');
-        if (c == std::string::npos || !sig_gate_hand_name(t.substr(0, c))) return false;
+        if (c == std::string::npos) return false;
+        const std::string id = t.substr(0, c);
+        if (!sig_gate_hand_name(id) && !gate_rva(id.c_str())) return false;   // hand-verified address (build_gate rva) counts too
     }
     return true;
 }

@@ -271,7 +271,10 @@ static void load_default_excludes() {
         // game 1.0.0.3840 (11/26): IsLearned 0x2451650 (same code); each site = same function (3479 -> 3840 located), same IsLearned call index
         { "1.0.0.3840", { 0x257AF41, 0x257AFA7, 0x25C16A5, 0xF0B65E, 0x1179FAD, 0x117A0CE } },   // skill tree UI (SkillTreePanel / PostKnowledgeIcon)
         // game 2.06.01 (1.0.0.3850, 11/30): IsLearned 0x2451540; the same six sites found by their bytes (tools\port_rva.py)
-        { "1.0.0.3850", { 0x257AE31, 0x257AE97, 0x25C1595, 0xF0B65E, 0x1179FAD, 0x117A0CE } } };
+        { "1.0.0.3850", { 0x257AE31, 0x257AE97, 0x25C1595, 0xF0B65E, 0x1179FAD, 0x117A0CE } },
+        // game 2.07 (1.0.0.3999, 12/10): IsLearned 0x246E370; four sites by their bytes (port_rva.py), the two in the skill tree
+        // function 0x1199610 (port_fuzzy.py) by the same IsLearned call order; every site checked: return address of a call to IsLearned
+        { "1.0.0.3999", { 0x2596A71, 0x2596AD7, 0x25DDF65, 0xF2BCCE, 0x119A298, 0x119A3BE } } };
     const std::string id = game_build_id(); const std::string ver = id.substr(0, id.find('|'));
     auto it = heal_pretend_unknown() ? kByBuild.end() : kByBuild.find(ver);
     std::vector<uintptr_t> healed;   // other builds: all six quest-safe call sites self-healed (pattern + same code + call -> IsLearned)

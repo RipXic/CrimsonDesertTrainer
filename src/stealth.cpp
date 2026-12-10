@@ -84,7 +84,11 @@ bool is_class(uintptr_t obj, const char* want) { return rtti_class_of(obj) == wa
 bool resolve(std::string& err) {
     if (tbl_lazy()) {   // 1.0.0.3840+: DetectDetailInfo is gone - each DetectInfo row points to its 64 detail blocks (+0x50)
         uintptr_t g = trinity::game::Inventory::FindTableGlobal("detectinfo"), m = 0;
-        if (!g || !read_as(g, m) || !is_class(m, "pa::DetectInfoManager")) { err = "detection table not found"; return false; }
+        // game 2.07 (3999) stripped the manager's RTTI name: the lazy-table layer found the table itself (44 rows on 2.07)
+        uint32_t n_ = 0;
+        const bool ok_ = g && read_as(g, m) && (is_class(m, "pa::DetectInfoManager") ||
+                         (game_build() >= 3999 && read_as(m + 8, n_) && n_ >= 8 && n_ <= 4096));
+        if (!ok_) { err = "detection table not found"; return false; }
         g_di_mgr = m; g_dd_mgr = 0; return true;
     }
     if (g_di_mgr && is_class(g_di_mgr, "pa::DetectInfoManager") && g_dd_mgr && is_class(g_dd_mgr, "pa::DetectDetailInfoManager")) return true;

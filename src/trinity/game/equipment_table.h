@@ -8,6 +8,8 @@
 #include "../mem/safe_memory.h"
 #include "../core/version_detect.h"
 
+namespace wb { uintptr_t heal_rva(const char* id); }   // heal.cpp: build_gate.json rva / healed anchor, 0 = unknown
+
 namespace trinity::game
 {
     struct EquipTableDesc
@@ -33,6 +35,17 @@ namespace trinity::game
     inline NativeEquipKind ReadEquipVtableKind(uintptr_t vt, uintptr_t image, size_t imageSize)
     {
         if (!image || imageSize < 0x1000) return NativeEquipKind::Unknown;
+        {   // Crimson Bridge 2026-12-10: game 2.07 (1.0.0.3999) stripped these RTTI names. Hand-verified vtables per build
+            // (build_gate.json rva vt.equip_client / vt.equip_server), checked first; RTTI below for the other builds.
+            static uintptr_t cli = 0, srv = 0, com = 0;
+            if (!cli) cli = ::wb::heal_rva("vt.equip_client");
+            if (!srv) srv = ::wb::heal_rva("vt.equip_server");
+            if (!com) com = ::wb::heal_rva("vt.equip_common");
+            const uintptr_t r = vt - image;
+            if (cli && r == cli) return NativeEquipKind::Client;
+            if (srv && r == srv) return NativeEquipKind::Server;
+            if (com && r == com) return NativeEquipKind::Common;
+        }
         auto inImage = [=](uintptr_t p, size_t bytes) {
             return p >= image && bytes <= imageSize && p - image <= imageSize - bytes;
         };
