@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.21 beta - 2026-12-11
+Game version 2.07.01 (build 1.0.0.4014). Made and tested for the 2.07.01 game update.
+
+### Fixed - game update 2.07.01
+- The trainer works again on game version 2.07.01. On a game version it has not been checked on, the trainer keeps
+  most features off so nothing writes to moved game data. 2.07.01 moved some game code by a few bytes; those addresses
+  are now checked and updated, so every feature that worked on 2.07.00 is back.
+- For game version 2.07.00 use trainer 1.0.20 (Old files on Nexus).
+
 ## 1.0.20 beta - 2026-12-11
 Game version 2.07.00 (build 1.0.0.3999).
 

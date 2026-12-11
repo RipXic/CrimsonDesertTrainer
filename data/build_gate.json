@@ -1290,6 +1290,66 @@
    }
   },
   "1.0.0.3999": {
+   "allow_names": [
+    "authoritative_set_pin",
+    "combat_timing_eval",
+    "counter.gate_a",
+    "counter.gate_b",
+    "dye_visual_set",
+    "field_time_realm",
+    "frame_timer_body",
+    "friendly_set_npc",
+    "friendly_set_pet",
+    "inv_commit",
+    "inv_get_holder",
+    "inv_get_item_qty",
+    "inv_holder_insert",
+    "inv_set_expand_slots",
+    "just_window_eval",
+    "knowledge.site3",
+    "knowledge.site4",
+    "knowledge.site5",
+    "knowledge_group_mgr_ref",
+    "knowledge_info_mgr_ref",
+    "knowledge_is_learned",
+    "mount_town.abyss",
+    "mount_town.call_check",
+    "mount_town.err_ride_limit",
+    "mount_town.ride",
+    "pets.cfg_client",
+    "pets.cfg_server",
+    "pets.drop_default",
+    "pets.fire",
+    "pets.srv2",
+    "table_resolver_prologue",
+    "tr_item_value_ctor",
+    "travel_to_node",
+    "weather_rain",
+    "weather_snow",
+    "weather_dust"
+   ],
+   "allow_patterns": [
+    "40 53 48 83 EC 20 48 8B 41 68 48 8B D9 48 8B 0D ?? ?? ?? ?? 48 8B 50 20 0F B7 52 30 E8",
+    "40 53 55 56 57 41 56 48 83 EC 60 48 89 D3 48 89 CE 0F B7 52 64 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 8B 05 ?? ?? ?? ?? 48 85 C0 4C 0F 45 C0 31 ED 39 6E 1C",
+    "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 41 18 41 0F B7 F1 8B 49 20 48 8B FA 4C 8D 14 C8 49 3B C2 74 13 48 8B 18 66 44 39 43 10",
+    "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 70 49 8B F8 4C 8B E9 65 48 8B 04 25 58 00 00 00 4C 8B 38 B9 ?? 01 00 00 48 8B 05 ?? ?? ?? ?? 42 80 3C 39 00 48 0F 45 05 ?? ?? ?? ?? 48 8B 00 48 8B 48 08",
+    "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 48 89 4C 24 08 55 41 56 41 57 48 8D AC 24 60 FE FF FF 48 81 EC A0 02 00 00 41 8B F9 45 8B F0 8B F2 33 DB",
+    "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 41 8B F0 48 8B DA 48 8B F9 48 8B 41 08 48 8D 50 08 33 C9 48 85 C0 48 0F 44 D1 48 8B 12 48 8D 4C 24 30 E8 ?? ?? ?? ?? 90 0F B7 03 48 8D 0C 40 48 8B 47 18 8B 14 C8 3B D6 0F 9D C3",
+    "48 89 5C 24 10 57 48 83 EC 20 0F B7 DA E8 ?? ?? ?? ?? 48 8B F8 48 85 C0 75 0B",
+    "48 89 5C 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 81 EC 80 00 00 00 4C 8B FA 4C 8B F1 48 C7 01 FF FF FF FF 0F B7 02 66 89 41 08",
+    "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 40 FF FF FF 48 81 EC C0 01 00 00 45 0F B7 F1 49 8B F8 48 8B F2 45 33 E4 44 89 64 24 78 48 8B 51 08 48 89 55 70 48 8B 42 68 48 8B 48 40 48 8B 81 30 01 00 00",
+    "48 89 5C 24 20 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 60 FD FF FF 48 81 EC B0 03 00 00 41 0F B7 F1 4C 8B EA 48 8B F9",
+    "48 89 5C 24 20 4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 30 FE FF FF 48 81 EC D0 02 00 00 41 0F B7 D9 4D 8B F0",
+    "48 8B 41 38 41 B8 48 00 00 00 48 85 C0 41 B9 60 01 00 00 48 8D 50 20 B8 D4 01 00 00",
+    "48 8B 51 38 4C 8B D1 48 85 D2 B9 48 00 00 00 48 8D 42 20 48 0F 44 C1 4C 8B 08 49 8B 42 30 4D 8D 81 6C 01 00 00",
+    "48 8B 51 38 4C 8B D1 48 85 D2 B9 48 00 00 00 48 8D 42 20 48 0F 44 C1 4C 8B 08 49 8B 42 30 4D 8D 81 70 01 00 00",
+    "48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 98 FD FF FF 48 81 EC 30 03 00 00",
+    "48 8B C4 48 89 58 10 48 89 68 18 48 89 70 20 57 41 54 41 55 41 56 41 57 48 81 EC C0 01 00 00 C5 F8 29 70 C8",
+    "8B 1D ?? ?? ?? ?? 0F B7 46 14 66 39 41 12",
+    "BA ?? 01 00 00 48 8B 08 0F B6 04 0A 84 C0 74 0A C5 FC 10 05 ?? ?? ?? ?? EB 08 C5 FC 10 05 ?? ?? ?? ??",
+    "C5 F8 10 87 ?? ?? 00 00 C5 F8 11 83 F8 01 00 00",
+    "C5 F8 5C 05"
+   ],
    "auto": {
     "allow_patterns": [
      "48 8B C4 41 55 41 56 41 57 48 83 EC 70 C5 78 29 40 A8",
@@ -1482,6 +1542,227 @@
     "note": "written by the trainer's auto-heal (src/heal.cpp) - only what passed verification; details in heal_report_<ver>.json",
     "when": 1796923258
    },
+   "rva": {
+    "counter.gate_a": "0xBE0558",
+    "counter.gate_b": "0xBE0573",
+    "dispatch.fni": "0x70A9388",
+    "fp.xform_flatten": "0x806550",
+    "mount_town.abyss": "0xB822EC",
+    "mount_town.err_ride_limit": "0x7030740",
+    "mount_town.ride": "0xB82029",
+    "pets.cfg_client": "0x70A6888",
+    "pets.cfg_server": "0x70A6890",
+    "pets.drop_default": "0x3006A00",
+    "pets.fire": "0x30029E0",
+    "pets.srv2": "0x2DADBB0",
+    "tm.part_apply": "0xB25760",
+    "tm.part_desc_build": "0xB3ADB0",
+    "tm.populate": "0xB35480",
+    "tm.swap_dtor": "0x277D1B0",
+    "tm.swap_init": "0x277B8A0",
+    "tm.unpopulate": "0xB35730",
+    "vt.clan": "0x60E4560",
+    "vt.cli_friendly": "0x5B8B8C8",
+    "vt.equip_client": "0x5BA5598",
+    "vt.equip_server": "0x60E1F88",
+    "vt.merc_actor": "0x60E4798",
+    "vt.srv_friendly": "0x60D32D8",
+    "world.env_manager": "0x6FBDA88"
+   }
+  },
+  "1.0.0.4014": {
+   "auto": {
+    "allow_patterns": [
+     "48 8B C4 41 55 41 56 41 57 48 83 EC 70 C5 78 29 40 A8",
+     "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 70 49 8B C1 49 8B E8 0F B7 DA 48 8B F1 4D 85 C9",
+     "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 49 8B C1 49 8B E8 0F B7 DA 48 8B F1 4D 85 C9",
+     "48 8B 05 ?? ?? ?? ?? 48 8B 98 A8 00 00 00 C4 C1 78 10 04 24",
+     "48 89 5C 24 08 48 8B 41 40 45 33 D2 8B 49 48 48 8B DA 4C 6B D9 38 41 B0 07",
+     "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 74 24 20 55 48 8B EC 48 83 EC 70 48 8B F9",
+     "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 64 24 20 55 41 56 41 57 48 8B EC 48 83 EC 70 48 8B F9 C5 F2 58 41 2C",
+     "48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 55 41 56 41 57 48 8B EC 48 83 EC 70 48 8B F9 C5 F2 58 41 2C",
+     "48 8B F9 48 8B 41 60 C5 FA 10 40 64 C5 FA 11 40 60",
+     "48 8B 0D ?? ?? ?? ?? 48 8B 49 58 E8 ?? ?? ?? ?? 90 40 38 74 24 40",
+     "4C 89 44 24 ?? 48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC 48 01 00 00 4D 8B D0 48 8B D1",
+     "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 C0 F3 FF FF 48 81 EC 40 0D 00 00",
+     "48 89 5C 24 ?? 4C 89 44 24 ?? 55 56 57 48 83 EC 30 41 0F B7 59",
+     "40 53 48 83 EC 20 48 8B 59 08 48 8B 05 ?? ?? ?? ?? 48 8B 48 30 48 8B 83 A0 00 00 00",
+     "48 89 54 24 ?? 53 48 83 EC 30 48 8B DA C7 44 24 20 00 00 00 00 48 8B 05 ?? ?? ?? ?? 48 8B 50 30 48 8B 52 50 48 8B CB E8",
+     "48 89 5C 24 10 48 89 4C 24 08 57 48 83 EC 20 48 8B D9 48 8B 09 8B 43 08 48 69 D0 D8 00 00 00 48 03 D1 E8 ?? ?? ?? ?? 90 48 8B 3B 48 8D 43 10",
+     "48 89 4C 24 08 53 48 83 EC 20 48 8B D9 48 8B 09 8B 43 08 48 69 D0 D8 00 00 00 48 03 D1 E8 ?? ?? ?? ?? 90 48 8B 0B 48 8D 43 10 48 3B C8",
+     "40 53 48 83 EC 20 48 8B 41 68 48 8B D9 48 8B 48 20 0F B7 41 30",
+     "66 89 54 24 10 53 57 48 83 EC 28 0F B7 DA",
+     "48 89 5C 24 20 4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 20 FE FF FF 48 81 EC E0 02 00 00",
+     "48 89 5C 24 ?? 4C 89 44 24 ?? 48 89 54 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC 10 03 00 00",
+     "48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8B 41 18 41 0F B7 E9 8B 49 20",
+     "48 89 5C 24 ?? 56 48 83 EC 20 48 8B 41 ?? 48 8B F2 8B 49",
+     "48 8B C4 41 55 41 56 41 57 48 83 EC 70 C5 78 29 40 A8 48 89 58 08 4C 8D 2D ?? ?? ?? ?? 48 89 68 10 41 B8 02 00 00 00 44 39 05 ?? ?? ?? ?? 4C 8B FA 48 89 70 18 4C 8B F1",
+     "8B 41 18 48 8B 0D ?? ?? ?? ?? 3B 41 60 72 08 48 8D 05 ?? ?? ?? ?? C3 48 03 41 58 C3",
+     "8B 51 10 48 8B 05 ?? ?? ?? ?? 48 8B 48 08",
+     "48 8B 05 ?? ?? ?? ?? 48 8B 48 08 3B 51 08",
+     "8B 41 10 48 8B 05 ?? ?? ?? ?? 48 8B 48 08",
+     "8B 51 10 48 8B 05 ?? ?? ?? ?? 48 8B 48 08 3B 51 08 72 08 48 8D 05 ?? ?? ?? ?? C3 48 8B C2 48 03 01 C3",
+     "48 8B C4 48 89 58 10 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 A8 F7 FF FF 48 81 EC 20 09 00 00 C5 F8 29 70 B8",
+     "48 8B C4 48 89 58 10 44 88 48 20 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 68 F8 FF FF 48 81 EC 60 08 00 00 C5 F8 29 70",
+     "48 8B C4 48 89 58 10 44 88 48 20 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 68 F8 FF FF 48 81 EC 60 08 00 00",
+     "48 8B C4 4C 89 48 ?? 48 89 50 ?? 55 41 56",
+     "66 44 89 4C 24 20 48 89 54 24 10 53 55 56 57 41 56 48 83 EC 40 BE ?? ?? ?? ?? 33 35 ?? ?? ?? ?? 4C 8D 34 31 48 89 CF 48 8B 49 20",
+     "66 44 89 4C 24 20 48 89 54 24 10 53 55 56 57 41 56 48 83 EC 40 4C 8D 71 18 48 89 CF 48 8B 49 20",
+     "48 89 5C 24 10 55 56 57 48 83 EC 20 48 8B 59 18 41 0F B7 E9 48 03 59 20 48 89 D6 48 89 CF 4C 39 C3",
+     "83 3D ?? ?? ?? ?? FF 75 ?? 48 89 1D ?? ?? ?? ?? 48 89 3D ?? ?? ?? ?? 44 89",
+     "83 3D ?? ?? ?? ?? FF 75 1B 48 89 1D ?? ?? ?? ?? 48 89 3D ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8",
+     "48 89 5C 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 4C 8B F2 4C 8B E1 48 C7 01 FF FF FF FF 0F B7 02 66 89 41 08",
+     "48 89 5C 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60 4C 8B EA 48 8B F1 48 C7 01 FF FF FF FF 0F B7 02 66 89 41 08",
+     "48 8B 41 ?? 41 B8 40 00 00 00 48 85 C0 41 B9 60 01 00 00 48 8D 50 18 B8 CC 01 00 00 49 0F 44 D0",
+     "48 8B 51 ?? 4C 8B D1 48 85 D2 B9 40 00 00 00 48 8D 42 18 48 0F 44 C1 41 80 7A 31 00 4C 8B 08 4D 8D 81 6C 01 00 00",
+     "48 8B 51 ?? 4C 8B D1 48 85 D2 B9 40 00 00 00 48 8D 42 18 48 0F 44 C1 41 80 7A 31 00 4C 8B 08 4D 8D 81 68 01 00 00",
+     "48 89 5C 24 08 57 48 83 EC 20 48 8B 01 48 8B D9 48 85 C0 48 8B FA B9 40 00 00 00 4C 8D 40 18 4C 0F 44 C1",
+     "48 89 5C 24 08 57 48 83 EC 30 48 8B 01 48 8B D9 48 85 C0 48 8B FA B9 40 00 00 00 4C 8D 40 18 4C 0F 44 C1",
+     "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 41 8B F0 48 8B DA 48 8B F9 48 8B 41 08 48 8D 50 08 33 C9 48 85 C0 48 0F 44 D1 48 8B 12 48 8D 4C 24 30 E8 ?? ?? ?? ?? 90 0F B7 03 48 8D 0C 40 48 8B 47 18 8B 14 C8 3B D6 0F 9D C3",
+     "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC ?? 00 00 00 4D 8B F8 4C 8B E2 48 8B D9 4C 8B 69 08",
+     "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 4D 8B E0 4C 8B EA 4C 8B F1 4C 8B 79 08",
+     "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 4D 8B F8 4C 8B E2 4C 8B F1 4C 8B 69 08",
+     "?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 48 8D 6C 24 D9 48 81 EC ?? 00 00 00 4D 8B F8 4C 8B E2 48 8B D9 4C 8B 69 08",
+     "48 89 5C 24 18 89 54 24 10 48 89 4C 24 08 55 56 57 41 56 41 57 48 8D AC 24 50 FE FF FF 48 81 EC B0 02 00 00 41 8B F9 45 8B F8 33 DB 45 85 C9",
+     "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 48 89 4C 24 08 55 57 41 56 48 8D 6C 24 B9 48 81 EC B0 00 00 00 41 8B F0 33 DB 83 FA FF",
+     "48 89 5C 24 18 89 54 24 10 48 89 4C 24 08 55 56 57 48 8D 6C 24 B9 48 81 EC B0 00 00 00 41 8B F8 33 DB 83 FA FF",
+     "48 8B C4 48 89 58 18 89 50 10 48 89 48 08 57 48 81 EC 80 00 00 00",
+     "48 89 5C 24 10 57 48 83 EC 20 C5 FA 10 81 E0 00 00 00",
+     "C6 44 24 28 0C FF 90 ?? ?? 00 00 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B D6 48 8B C8 E8",
+     "C5 F8 10 87 F0 05 00 00 C5 F8 11 83 F8 01 00 00",
+     "66 C7 87 ED 01 00 00 00 03 C6 87 EF 01 00 00 00",
+     "44 8B 03 48 8D 54 24 30 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8",
+     "44 8B 45 C0 48 8D 55 C8 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8",
+     "44 8B 82 90 00 00 00 48 8D 54 24 ?? 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8",
+     "44 8B C3 48 8D 54 24 58 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8",
+     "4C 8B 05 ?? ?? ?? ??",
+     "4C 8D 05 ?? ?? ?? ??",
+     "4D 8B 00 49 C1 E8 20 48 8D 54 24 ?? 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8",
+     "C1 E8 20 48 8D 54 24 78 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8",
+     "66 44 89 4C 24 20 48 89 54 24 10 53 55 56 57 41 56 48 83 EC 40",
+     "48 8B 05 ?? ?? ?? ?? 4C 8B 60 38 48 8B 45 80 4C 8B 48 28 48 8D 05 ?? ?? ?? ?? 41 B8 04 00 00 00 48 8D 95 ?? ?? 00 00 48 8D 4D 80 4C 3B C8 75 07 E8 ?? ?? ?? ?? EB 03 41 FF D1 84 C0 75 ?? 8B 05 ?? ?? ?? ?? 41 89 06 48 89 75 80 48 89 7D 80 E9 ?? ?? ?? ?? 8B 95 ?? ?? 00 00 85 D2 74 ?? 8B C2 25 00 00 00 30 3D 00 00 00 10 74 ?? 49 8B CC E8 ?? ?? ?? ?? 84 C0 74 ?? 8B 05 ?? ?? ?? ?? 41 89 06 48 89 75 80 48 89 7D 80 E9 ?? ?? ?? ?? 33 F6",
+     "4C 89 44 24 18 48 89 54 24 10 55 53 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 68 49 8B F0",
+     "48 8B 41 78 4C 8D 49 78 45 8B 51 08 41 8B CA 48 C1 E1 04",
+     "4C 8B DC 49 89 5B 10 49 89 6B 20 45 89 43 18 56 57 41 54 41 56 41 57 48 83 EC 50 41 8B D8",
+     "?? ?? ?? ?? ?? 58 10 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 A8 F7 FF FF 48 81 EC 20 09 00 00 C5 F8 29 70 B8",
+     "E9 ?? ?? ?? ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 C0 F3 FF FF 48 81 EC 40 0D 00 00"
+    ],
+    "anchors": {
+     "actor_registry": "0x70A64E8",
+     "knowledge.site0": "0x2596B41",
+     "knowledge.site1": "0x2596BA7",
+     "knowledge.site2": "0x25DE035",
+     "mount_town.region_global": "0x70A70C0",
+     "pets.err_cant_fire": "0x7030790",
+     "pets.srv0": "0x2B566E0",
+     "pets.srv1": "0x2B566B0",
+     "snap.cam_global": "0x70A64E0",
+     "tp_land.sync": "0x3E7F4F0",
+     "vt.aim_mode": "0x5CF04F0"
+    },
+    "build_id": "1.0.0.4014|318307736|6B1B65C1|1349D000",
+    "db": "148313@134402237511971067",
+    "engine": 3,
+    "features": [
+     {
+      "healed": true,
+      "id": "god"
+     },
+     {
+      "healed": false,
+      "id": "combat"
+     },
+     {
+      "healed": false,
+      "id": "counter_unblock"
+     },
+     {
+      "healed": true,
+      "id": "move"
+     },
+     {
+      "healed": false,
+      "id": "teleport"
+     },
+     {
+      "healed": true,
+      "id": "tp_land_sync"
+     },
+     {
+      "healed": false,
+      "id": "nexus"
+     },
+     {
+      "healed": false,
+      "id": "world"
+     },
+     {
+      "healed": true,
+      "id": "bounty"
+     },
+     {
+      "healed": false,
+      "id": "items"
+     },
+     {
+      "healed": true,
+      "id": "forge"
+     },
+     {
+      "healed": false,
+      "id": "skills"
+     },
+     {
+      "healed": false,
+      "id": "trust"
+     },
+     {
+      "healed": true,
+      "id": "equip"
+     },
+     {
+      "healed": false,
+      "id": "pets"
+     },
+     {
+      "healed": false,
+      "id": "mounts"
+     },
+     {
+      "healed": false,
+      "id": "mount_town"
+     },
+     {
+      "healed": false,
+      "id": "dispatch"
+     },
+     {
+      "healed": true,
+      "id": "snap_aim"
+     }
+    ],
+    "itemdef_shift": 8,
+    "layouts": {
+     "CharacterInfo": true,
+     "CharacterLevelData": true,
+     "DetectInfo": true,
+     "DropSetInfo": true,
+     "FactionNodeInfo": true,
+     "FactionScheduleInfo": true,
+     "InventoryInfo": true,
+     "ItemGroupInfo": true,
+     "ItemInfo": true,
+     "KnowledgeInfo": true,
+     "LevelGimmickSceneObjectData": true,
+     "LevelGimmickSceneObjectInfo": true,
+     "MercenaryInfo": true,
+     "RegionInfo": true,
+     "StringInfo": true,
+     "TribeInfo": true
+    },
+    "note": "written by the trainer's auto-heal (src/heal.cpp) - only what passed verification; details in heal_report_<ver>.json",
+    "when": 1796992604
+   },
    "allow_names": [
     "authoritative_set_pin",
     "combat_timing_eval",
@@ -1543,31 +1824,31 @@
     "C5 F8 5C 05"
    ],
    "rva": {
-    "counter.gate_a": "0xBE0558",
-    "counter.gate_b": "0xBE0573",
+    "counter.gate_a": "0xBE0628",
+    "counter.gate_b": "0xBE0643",
+    "dispatch.fni": "0x70A9388",
     "fp.xform_flatten": "0x806550",
-    "mount_town.abyss": "0xB822EC",
+    "mount_town.abyss": "0xB823BC",
     "mount_town.err_ride_limit": "0x7030740",
-    "mount_town.ride": "0xB82029",
+    "mount_town.ride": "0xB820F9",
     "pets.cfg_client": "0x70A6888",
     "pets.cfg_server": "0x70A6890",
-    "pets.drop_default": "0x3006A00",
-    "pets.fire": "0x30029E0",
-    "pets.srv2": "0x2DADBB0",
-    "tm.part_apply": "0xB25760",
-    "tm.part_desc_build": "0xB3ADB0",
-    "tm.populate": "0xB35480",
-    "tm.swap_dtor": "0x277D1B0",
-    "tm.swap_init": "0x277B8A0",
-    "tm.unpopulate": "0xB35730",
+    "pets.drop_default": "0x3006AD0",
+    "pets.fire": "0x3002AB0",
+    "pets.srv2": "0x2DADC80",
+    "tm.part_apply": "0xB25830",
+    "tm.part_desc_build": "0xB3AE80",
+    "tm.populate": "0xB35550",
+    "tm.swap_dtor": "0x277D280",
+    "tm.swap_init": "0x277B970",
+    "tm.unpopulate": "0xB35800",
     "vt.clan": "0x60E4560",
-    "vt.merc_actor": "0x60E4798",
-    "vt.srv_friendly": "0x60D32D8",
     "vt.cli_friendly": "0x5B8B8C8",
     "vt.equip_client": "0x5BA5598",
     "vt.equip_server": "0x60E1F88",
-    "world.env_manager": "0x6FBDA88",
-    "dispatch.fni": "0x70A9388"
+    "vt.merc_actor": "0x60E4798",
+    "vt.srv_friendly": "0x60D32D8",
+    "world.env_manager": "0x6FBDA88"
    }
   }
  },
