@@ -55,6 +55,7 @@ typedef struct _MEMORY_BLOCK
     struct _MEMORY_BLOCK *pNext;
     PMEMORY_SLOT pFree;         // First element of the free slot list.
     UINT usedCount;
+    UINT keep;                  // Crimson Bridge: reserved early (ReserveBuffer) - never released when empty.
 } MEMORY_BLOCK, *PMEMORY_BLOCK;
 
 //-------------------------------------------------------------------------
@@ -148,9 +149,9 @@ static LPVOID FindNextFreeRegion(LPVOID pAddress, LPVOID pMaxAddr, DWORD dwAlloc
 #endif
 
 //-------------------------------------------------------------------------
-static PMEMORY_BLOCK GetMemoryBlock(LPVOID pOrigin)
+static PMEMORY_BLOCK GetMemoryBlockEx(LPVOID pOrigin, BOOL fNew)
 {
-    PMEMORY_BLOCK pBlock;
+    PMEMORY_BLOCK pBlock = NULL;
 #if defined(_M_X64) || defined(__x86_64__)
     ULONG_PTR minAddr;
     ULONG_PTR maxAddr;
@@ -172,6 +173,7 @@ static PMEMORY_BLOCK GetMemoryBlock(LPVOID pOrigin)
 #endif
 
     // Look the registered blocks for a reachable one.
+    if (!fNew)
     for (pBlock = g_pMemoryBlocks; pBlock != NULL; pBlock = pBlock->pNext)
     {
 #if defined(_M_X64) || defined(__x86_64__)
@@ -229,6 +231,7 @@ static PMEMORY_BLOCK GetMemoryBlock(LPVOID pOrigin)
         PMEMORY_SLOT pSlot = (PMEMORY_SLOT)pBlock + 1;
         pBlock->pFree = NULL;
         pBlock->usedCount = 0;
+        pBlock->keep = 0;
         do
         {
             pSlot->pNext = pBlock->pFree;
@@ -241,6 +244,26 @@ static PMEMORY_BLOCK GetMemoryBlock(LPVOID pOrigin)
     }
 
     return pBlock;
+}
+
+static PMEMORY_BLOCK GetMemoryBlock(LPVOID pOrigin) { return GetMemoryBlockEx(pOrigin, FALSE); }
+
+//-------------------------------------------------------------------------
+// Crimson Bridge 2026-12-11: trampolines must sit within 1 GB of the hooked code. The game hooks go in 15-30 s
+// after start; on some PCs the memory next to the exe is taken by then and every exe hook failed (MH_ERROR_MEMORY_ALLOC)
+// while user32 / dxgi hooks worked. Reserving the blocks at DLL load, while that memory is still free, avoids it.
+UINT ReserveBuffer(LPVOID pOrigin, UINT nBlocks)
+{
+    UINT n = 0;
+    while (n < nBlocks)
+    {
+        PMEMORY_BLOCK pBlock = GetMemoryBlockEx(pOrigin, TRUE);
+        if (pBlock == NULL)
+            break;
+        pBlock->keep = 1;
+        n++;
+    }
+    return n;
 }
 
 //-------------------------------------------------------------------------
@@ -284,7 +307,7 @@ VOID FreeBuffer(LPVOID pBuffer)
             pBlock->usedCount--;
 
             // Free if unused.
-            if (pBlock->usedCount == 0)
+            if (pBlock->usedCount == 0 && !pBlock->keep)
             {
                 if (pPrev)
                     pPrev->pNext = pBlock->pNext;

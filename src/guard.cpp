@@ -125,8 +125,10 @@ static bool watch_install(const std::string& sig, bool reporter, int code_arg) {
     int i = g_watch_n;
     WatchSlot& w = g_watch[i];
     w.sig = sig; w.addr = a; w.reporter = reporter; w.code_arg = code_arg;
-    if (MH_CreateHook((void*)a, detour_for(i), (void**)&w.orig) != MH_OK || MH_EnableHook((void*)a) != MH_OK) {
-        log("[guard] could not hook %s at %s", sig.c_str(), hexstr(a).c_str());
+    MH_STATUS st = MH_CreateHook((void*)a, detour_for(i), (void**)&w.orig);
+    if (st == MH_OK) st = MH_EnableHook((void*)a);
+    if (st != MH_OK) {
+        log("[guard] could not hook %s at %s (%s)", sig.c_str(), hexstr(a).c_str(), MH_StatusToString(st));
         return false;
     }
     ++g_watch_n;

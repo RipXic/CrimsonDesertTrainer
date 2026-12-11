@@ -48,10 +48,10 @@ namespace trinity::mem
         void* t = reinterpret_cast<void*>(addr);
         MH_STATUS cs_ = MH_CreateHook(t, reinterpret_cast<void*>(detour), reinterpret_cast<void**>(original));
         if (cs_ == MH_ERROR_ALREADY_CREATED && *original) cs_ = MH_OK;   // re-enable after a disable-only RemoveHook
-        if (cs_ != MH_OK ||
-            MH_EnableHook(t) != MH_OK)
+        if (cs_ == MH_OK) cs_ = MH_EnableHook(t);
+        if (cs_ != MH_OK)
         {
-            LOG_ERR("%s: failed to install hook - %s.", context, consequence);
+            LOG_ERR("%s: failed to install hook (%s @ %p) - %s.", context, MH_StatusToString(cs_), t, consequence ? consequence : "");
             *original = nullptr;
             return false;
         }

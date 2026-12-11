@@ -179,6 +179,7 @@ extern "C" {
 
     // Crimson Bridge hot reload.
     UINT WINAPI MH_HookCount(VOID);
+    UINT WINAPI MH_ReserveNear(LPVOID pOrigin, UINT nBlocks);   // Crimson Bridge: trampoline memory near pOrigin, made now
     MH_STATUS WINAPI MH_MarkPersistent(LPVOID pTarget);
     MH_STATUS WINAPI MH_MarkPersistentFrom(UINT first);
     MH_STATUS WINAPI MH_RetireAll(UINT* pRestored, UINT* pPassThrough);

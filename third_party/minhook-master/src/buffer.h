@@ -40,3 +40,4 @@ VOID   UninitializeBuffer(VOID);
 LPVOID AllocateBuffer(LPVOID pOrigin);
 VOID   FreeBuffer(LPVOID pBuffer);
 BOOL   IsExecutableAddress(LPVOID pAddress);
+UINT   ReserveBuffer(LPVOID pOrigin, UINT nBlocks);   // Crimson Bridge: kept blocks near pOrigin, made early

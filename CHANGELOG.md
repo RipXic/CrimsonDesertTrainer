@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.20 beta - 2026-12-11
+Game version 2.07.00 (build 1.0.0.3999).
+
+### Fixed
+- On some PCs the trainer window opened but no feature worked (god mode, stamina, jump, add item and others did
+  nothing). trainer.log showed "failed to install hook" for almost every feature. The trainer needs a little memory
+  close to the game's code for each feature, and it asked for it 15-30 seconds after the game started - on those PCs
+  that memory was already in use by then. The trainer now reserves it right when it loads.
+- trainer.log now says why a hook could not be installed, which makes reports like this quicker to solve.
+
 ## 1.0.19 beta - 2026-12-10
 Game version 2.07.00 (build 1.0.0.3999). Made and tested for the 2.07.00 game update only.
 

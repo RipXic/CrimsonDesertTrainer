@@ -945,6 +945,16 @@ const char *WINAPI MH_StatusToString(MH_STATUS status)
 //-------------------------------------------------------------------------
 UINT WINAPI MH_HookCount(VOID) { return g_hooks.size; }
 
+// Crimson Bridge: reserve nBlocks trampoline blocks (63 hooks each) near pOrigin now; returns how many were made.
+UINT WINAPI MH_ReserveNear(LPVOID pOrigin, UINT nBlocks)
+{
+    UINT n;
+    EnterSpinLock();
+    n = ReserveBuffer(pOrigin, nBlocks);
+    LeaveSpinLock();
+    return n;
+}
+
 MH_STATUS WINAPI MH_MarkPersistent(LPVOID pTarget)
 {
     MH_STATUS status = MH_ERROR_NOT_CREATED;

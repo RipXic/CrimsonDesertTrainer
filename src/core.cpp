@@ -640,6 +640,11 @@ static DWORD WINAPI init_thread(LPVOID) {
     load_config();
     install_crash_diagnostics();
     if (MH_Initialize() != MH_OK) { log("MinHook init failed - cannot hook."); return 0; }
+    {   // 2026-12-11: hook memory next to the exe, reserved now while it is free (a Nexus report had every exe hook fail
+        // with the memory near the exe taken by the time the game hooks went in; user32 / dxgi hooks still worked)
+        const UINT want = 8, got = MH_ReserveNear(GetModuleHandleW(nullptr), want);
+        log("[hooks] %u of %u hook memory blocks reserved next to the game exe", got, want);
+    }
     INIT_STEP(install_overlay());               // DX12 hooks as early as possible (catches swapchain creation on early attach)
     INIT_STEP(sigs_init());                     // resolve the signature registry for this build
     INIT_STEP(heal_init());                     // self-heal: on a game version not ported by hand, verify what still matches (heal.cpp)
