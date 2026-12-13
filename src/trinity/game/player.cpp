@@ -1653,6 +1653,7 @@ namespace trinity::game
         void* g_damageEventTarget = nullptr;
         uintptr_t g_damageBuffVtable = 0;
         uintptr_t g_damageEventHpReturn = 0;
+        uint32_t  g_damageNoDeadOffset = 0x118; // read from the event's own HP-1000 cap check
         thread_local const damage_policy::ScopedHitContext* g_damageContext = nullptr;
 
         constexpr const char* kDamageEventSignature =
@@ -1731,7 +1732,7 @@ namespace trinity::game
             if (definition < kMinPointer || !g_damageBuffVtable ||
                 !ReadPtr(definition, &vtable) || vtable != g_damageBuffVtable ||
                 !Read8(definition + 8, &kind) || kind != 0 ||
-                !Read8(definition + 0x118, &noDead))
+                !Read8(definition + g_damageNoDeadOffset, &noDead))
                 return context;
             // 141FE7E81 tests this exact byte; 7E97..7EC5 caps damage at HP-1000.
             // skill.pabgb Damage_Fixed/NoDead (1011/1012) and UnArmed/NoDead
@@ -1768,26 +1769,62 @@ namespace trinity::game
                                      auxiliary, damageResult, previous);
         }
 
-        bool InstallDamageEventHook()
+        // Game 2.07.x (1.0.0.3999+) rebuilt the event: frame +0x10, accessor called right after the
+        // prologue, BuffData fields +8 (noDead 0x118 -> 0x120), no RTTI on the vtable, statuses +0x80.
+        constexpr const char* kDamageEventSignature207 =
+            "48 8B C4 4C 89 48 20 4C 89 40 18 48 89 50 10 48 89 48 08 "
+            "55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? F6 FF FF "
+            "48 81 EC ?? 0A 00 00 C5 F8 29 70 A8 C5 F8 29 78 98 "
+            "C5 78 29 40 88 C5 78 29 88 78 FF FF FF C5 78 29 90 68 FF FF FF "
+            "C5 78 29 98 58 FF FF FF C5 78 29 A0 48 FF FF FF C5 78 29 A8 38 FF FF FF "
+            "4D 8B F0 45 33 FF 44 89 7D 98 49 8B C8 E8 ?? ?? ?? ?? "
+            "4C 8B C0 44 38 78 08 4D 0F 45 C7";
+        constexpr const char* kDamageBuffVtableSignature207 =
+            "48 8D 05 ?? ?? ?? ?? 48 89 07 C6 87 98 00 00 00 02 "
+            "48 89 B7 A0 00 00 00 48 89 B7 A8 00 00 00 48 89 B7 B0 00 00 00";
+
+        struct DamageEventLayout
         {
-            if (!g_damageHookTarget) return false;
-            const auto unique = [](const char* signature) -> uintptr_t {
-                const auto matches = mem::FindAllMatches(signature, 2);
-                return matches.size() == 1 ? matches[0] : 0;
-            };
-            uintptr_t entry = unique(kDamageEventSignature);
-            const uintptr_t accessor = unique(kDamageDefinitionSignature);
-            const uintptr_t factory = unique(kDamageBuffVtableSignature);
-            const uintptr_t caller = unique(
+            const char* signature = nullptr;
+            uintptr_t accessor = 0, vtable = 0, hpReturn = 0;
+            uint32_t noDeadOffset = 0;
+        };
+
+        // The BuffData reader (vtable+50) streams the noDead byte with size 1; checks the
+        // vtable by behaviour where the build has no RTTI to check it by name.
+        bool BuffReaderReadsNoDead(uintptr_t vtable, uint32_t noDead)
+        {
+            uintptr_t reader = 0;
+            if (!DamageImageContains(vtable, 0x58) || !ReadPtr(vtable + 0x50, &reader) ||
+                !DamageImageContains(reader, 0x1E1)) return false;
+            char pattern[96];
+            snprintf(pattern, sizeof(pattern),
+                     "48 8D 97 %02X %02X %02X %02X 41 B8 01 00 00 00 48 8B CB FF 50",
+                     noDead & 0xFF, (noDead >> 8) & 0xFF, (noDead >> 16) & 0xFF, noDead >> 24);
+            return mem::FindPattern(pattern, mem::ModuleRegion{reader, 0x1E1}) != 0;
+        }
+
+        const auto UniqueDamageMatch = [](const char* signature) -> uintptr_t {
+            const auto matches = mem::FindAllMatches(signature, 2);
+            return matches.size() == 1 ? matches[0] : 0;
+        };
+
+        // Up to game 2.06 (bytes and offsets as first verified).
+        DamageEventLayout ResolveDamageEventClassic()
+        {
+            uintptr_t entry = UniqueDamageMatch(kDamageEventSignature);
+            const uintptr_t accessor = UniqueDamageMatch(kDamageDefinitionSignature);
+            const uintptr_t factory = UniqueDamageMatch(kDamageBuffVtableSignature);
+            const uintptr_t caller = UniqueDamageMatch(
                 "48 8B 8D A0 00 00 00 48 89 4C 24 38 48 8D 4C 24 70 "
                 "48 89 4C 24 30 48 89 44 24 28 48 89 74 24 20 4D 8B CF "
                 "4D 8B C6 48 8D 54 24 78 49 8B CC E8 ?? ?? ?? ??");
-            if (!caller) return false;
+            if (!caller) return {};
             const uintptr_t callerTarget = mem::ResolveCall(caller + 46);
             if (!entry && callerTarget) entry = callerTarget;
             if (!entry || !accessor || !factory || !DamageImageContains(entry, 0xD42) ||
                 callerTarget != entry)
-                return false;
+                return {};
             const mem::ModuleRegion event{entry, 0xD42};
             const uintptr_t definitionCall = mem::FindPattern(
                 "4D 8B F1 49 8B C8 45 33 FF 44 89 7D 98 E8 ?? ?? ?? ?? "
@@ -1802,23 +1839,67 @@ namespace trinity::game
                 "48 3B CF 7F 36 48 89 7E 08 48 B8 CF F7 53 E3 A5 9B C4 20", event);
             if (!definitionCall || mem::ResolveCall(definitionCall + 13) != accessor ||
                 !hpCall || mem::ResolveCall(hpCall + 66) != reinterpret_cast<uintptr_t>(g_damageHookTarget) || !noDead)
-                return false;
+                return {};
             const uintptr_t vtable = mem::ResolveRipAt(factory, 7);
-            uintptr_t reader = 0;
-            if (!IsDamageBuffVtable(vtable) || !ReadPtr(vtable + 0x50, &reader) ||
-                !DamageImageContains(reader, 0x1E1) || !mem::FindPattern(
-                    "48 8D 97 18 01 00 00 41 B8 01 00 00 00 48 8B CB FF 50 08",
-                    mem::ModuleRegion{reader, 0x1E1}))
+            if (!IsDamageBuffVtable(vtable) || !BuffReaderReadsNoDead(vtable, 0x118)) return {};
+            return {kDamageEventSignature, accessor, vtable, hpCall + 71, 0x118};
+        }
+
+        // Game 2.07.x: same arguments (instance r8, source r9, victim/time stack 5/6),
+        // offsets read from the event's own code instead of assumed.
+        DamageEventLayout ResolveDamageEvent207()
+        {
+            const uintptr_t entry = UniqueDamageMatch(kDamageEventSignature207);
+            const uintptr_t factory = UniqueDamageMatch(kDamageBuffVtableSignature207);
+            if (!entry || !factory || !DamageImageContains(entry, 0xE7C)) return {};
+            const uintptr_t accessor = mem::ResolveCall(entry + 0x71);
+            if (!DamageImageContains(accessor, 0x60) || !mem::FindPattern(
+                    "40 53 48 83 EC 20 0F B7 91 EA 00 00 00 48 8B D9 81 FA FF FF 00 00 74",
+                    mem::ModuleRegion{accessor, 0x17}))
+                return {};
+            const mem::ModuleRegion event{entry, 0xE7C};
+            // definition -> [rbp-60]; HP-1000 cap tests BYTE definition[noDead].
+            const uintptr_t noDead = mem::FindPattern(
+                "4C 89 45 A0", mem::ModuleRegion{entry + 0x81, 4}) ? mem::FindPattern(
+                "48 8B 5D A0 80 BB ?? ?? 00 00 00 74 ?? 48 8B 4D ?? "
+                "48 3B CF 7F ?? 48 89 7E 08 48 B8 CF F7 53 E3 A5 9B C4 20", event) : 0;
+            const uintptr_t hpCall = mem::FindPattern(
+                "48 8D 45 ?? 48 89 44 24 50 C6 44 24 48 00 "
+                "0F B6 85 ?? ?? 00 00 88 44 24 40 44 88 64 24 38 44 88 54 24 30 "
+                "C6 44 24 28 00 48 89 5C 24 20 4C 8B 85 ?? ?? 00 00 "
+                "0F B7 92 ?? ?? 00 00 48 8B 49 18 E8 ?? ?? ?? ??", event);
+            uint32_t noDeadOffset = 0;
+            if (!noDead || !Read32(noDead + 6, &noDeadOffset) || noDeadOffset < 0x100 || noDeadOffset > 0x200 ||
+                !hpCall || mem::ResolveCall(hpCall + 63) != reinterpret_cast<uintptr_t>(g_damageHookTarget))
+                return {};
+            const uintptr_t vtable = mem::ResolveRipAt(factory, 7);
+            if (!BuffReaderReadsNoDead(vtable, noDeadOffset)) return {};
+            return {kDamageEventSignature207, accessor, vtable, hpCall + 68, noDeadOffset};
+        }
+
+        bool InstallDamageEventHook()
+        {
+            if (!g_damageHookTarget) return false;
+            DamageEventLayout layout = ResolveDamageEvent207();
+            if (!layout.signature) layout = ResolveDamageEventClassic();
+            if (!layout.signature)
+            {
+                LOG_WARN("player: per-hit damage context - game code not recognised on this version.");
                 return false;
+            }
 
             // Publish immutable metadata before enabling the detour.
-            g_damageDefinition = reinterpret_cast<DamageDefinition_t>(accessor);
-            g_damageBuffVtable = vtable;
-            g_damageEventHpReturn = hpCall + 71;
-            if (mem::InstallHook("player: per-hit damage context", kDamageEventSignature,
+            g_damageDefinition = reinterpret_cast<DamageDefinition_t>(layout.accessor);
+            g_damageBuffVtable = layout.vtable;
+            g_damageNoDeadOffset = layout.noDeadOffset;
+            g_damageEventHpReturn = layout.hpReturn;
+            if (mem::InstallHook("player: per-hit damage context", layout.signature,
                                  "outgoing damage left native", &hkDamageEvent,
                                  &oDamageEvent, &g_damageEventTarget))
+            {
+                LOG_OK("player: per-hit damage context hooked (noDead +0x%X).", layout.noDeadOffset);
                 return true;
+            }
             g_damageEventHpReturn = 0;
             g_damageBuffVtable = 0;
             g_damageDefinition = nullptr;
@@ -1830,6 +1911,10 @@ namespace trinity::game
             uintptr_t clientGlobal = 0;
             uintptr_t serverGlobal = 0;
             uint32_t realmOffset = 0;
+            uint32_t statusOffset = 0;     // statuses table: WORD health status id (2.06: +A0, 2.07: +80)
+            uint32_t protectionOffset = 0; // engine -> protection object, BYTE +18 (2.06: +3F8, 2.07: +420)
+            uint32_t blockedOffset = 0;    // engine BYTE (2.06: +398, 2.07: +3C8)
+            uint32_t transitionOffset = 0; // engine BYTE pair (2.06: +272/273, 2.07: +292/293)
             bool targetLayoutVerified = false;
         };
 
@@ -1848,8 +1933,9 @@ namespace trinity::game
                 const uintptr_t route = mem::FindPattern(
                     "65 48 8B 0C 25 58 00 00 00 48 8B 11 41 B8 ?? ?? ?? ?? "
                     "48 8B 0D ?? ?? ?? ?? 41 80 3C 10 00 48 0F 45 0D ?? ?? ?? ?? "
-                    "48 8B 09 48 8B 51 08 48 8B 4A 10 66 3B 99 A0 00 00 00", dispatcher);
-                if (!route || !Read32(route + 14, &result.realmOffset) || result.realmOffset > 0x1000)
+                    "48 8B 09 48 8B 51 08 48 8B 4A 10 66 3B 99 ?? ?? 00 00", dispatcher);
+                if (!route || !Read32(route + 14, &result.realmOffset) || result.realmOffset > 0x1000 ||
+                    !Read32(route + 52, &result.statusOffset) || result.statusOffset > 0x1000)
                     return NativeDamageContract{};
                 result.clientGlobal = mem::ResolveRipAt(route + 18, 7);
                 result.serverGlobal = mem::ResolveRipAt(route + 30, 8);
@@ -1867,11 +1953,23 @@ namespace trinity::game
                     module.size - (hp - module.base) < 0xA00)
                     return NativeDamageContract{};
                 const mem::ModuleRegion healthFunction{hp, 0xA00};
-                result.targetLayoutVerified = mem::FindPattern(
-                    "49 8B 0F 48 8B 81 F8 03 00 00 80 78 18 00 75 ?? "
-                    "80 B9 98 03 00 00 00 75 ?? 49 8B 07 0F B6 88 73 02 00 00 "
-                    "88 4C 24 45 84 C9", healthFunction) != 0 && mem::FindPattern(
-                    "0F B6 80 72 02 00 00 88 44 24 44 0F B7 D3 49 8B CF E8", healthFunction) != 0;
+                // Negative HP is refused by engine[protection]->18 or engine[blocked]; the
+                // transition pair gates application. Offsets come from these very checks.
+                const uintptr_t refuse = mem::FindPattern(
+                    "48 8B 81 ?? ?? 00 00 80 78 18 00 75 ?? 80 B9 ?? ?? 00 00 00 75", healthFunction);
+                const uintptr_t gate = mem::FindPattern(
+                    "0F B6 88 ?? ?? 00 00 88 4C 24 ?? 84 C9", healthFunction);
+                uint32_t gateHigh = 0;
+                if (!refuse || !gate || !Read32(refuse + 3, &result.protectionOffset) ||
+                    !Read32(refuse + 15, &result.blockedOffset) || !Read32(gate + 3, &gateHigh) ||
+                    result.protectionOffset > 0x1000 || result.blockedOffset > 0x1000 ||
+                    gateHigh == 0 || gateHigh > 0x1000)
+                    return result;
+                result.transitionOffset = gateHigh - 1;
+                char low[64];
+                snprintf(low, sizeof(low), "0F B6 80 %02X %02X 00 00 88 44 24",
+                         result.transitionOffset & 0xFF, (result.transitionOffset >> 8) & 0xFF);
+                result.targetLayoutVerified = mem::FindPattern(low, healthFunction) != 0;
                 return result;
             }();
             return contract;
@@ -1899,7 +1997,7 @@ namespace trinity::game
                    ReadPtr(realm, &data) && data >= kMinPointer &&
                    ReadPtr(data + 8, &tables) && tables >= kMinPointer &&
                    ReadPtr(tables + 0x10, &statuses) && statuses >= kMinPointer &&
-                   Read16(statuses + 0xA0, status) && *status != 0xFFFF;
+                   Read16(statuses + contract.statusOffset, status) && *status != 0xFFFF;
         }
 
         uintptr_t ResolveEnemyHealthEntry(uintptr_t targetOwner, uint16_t healthStatus)
@@ -1929,7 +2027,8 @@ namespace trinity::game
         damage_policy::HealthState ReadDamageHealthState(uintptr_t root, uint16_t healthStatus)
         {
             damage_policy::HealthState state{};
-            if (!DamageContract().targetLayoutVerified) return state;
+            const auto& contract = DamageContract();
+            if (!contract.targetLayoutVerified) return state;
             uintptr_t engine = 0, entity = 0, actor = 0, marker = 0, back = 0, protection = 0;
             // Native: engine=*root; entity=engine[8] (141717941..794D).
             // Callers 141FE7542..754A / 141FE7FC2..7FD9 walk the return chain below.
@@ -1945,9 +2044,10 @@ namespace trinity::game
             // engine[398], and engine[273] gates application unless a6 permits it.
             // 141717BC9/C64 write WORD engine[272]=1/100: these are transition
             // states, NOT proven no-death flags. Conservatively preserve either state.
-            if (!Read8(engine + 0x272, &state272) || !Read8(engine + 0x273, &state273) ||
-                !Read8(engine + 0x398, &blocked398) ||
-                !ReadPtr(engine + 0x3F8, &protection) || protection < kMinPointer ||
+            if (!Read8(engine + contract.transitionOffset, &state272) ||
+                !Read8(engine + contract.transitionOffset + 1, &state273) ||
+                !Read8(engine + contract.blockedOffset, &blocked398) ||
+                !ReadPtr(engine + contract.protectionOffset, &protection) || protection < kMinPointer ||
                 !Read8(protection + 0x18, &blocked18))
                 return state;
             state.nativeProtected = state272 || state273 || blocked398 || blocked18;
@@ -1975,6 +2075,13 @@ namespace trinity::game
         struct HitTraceRec { std::atomic<int64_t> delta{0}; std::atomic<uint64_t> owner{0}; std::atomic<int64_t> outDelta{1}; std::atomic<uint64_t> src{0}; std::atomic<uint32_t> flags{0}; std::atomic<uint64_t> tick{0}; std::atomic<uint16_t> status{0}; };
         HitTraceRec g_hitTrace[32];
         std::atomic<uint32_t> g_hitTraceIdx{0};
+
+        // Dev: outgoing hits on non-player targets while damage mult / one-hit kill is on.
+        struct OutTraceRec { int64_t in = 0, out = 0, hp = 0, floor = 0; uint32_t bits = 0; uint16_t status = 0, healthStatus = 0;
+                             uint8_t a6 = 0, a7 = 0, a8 = 0, a9 = 0, a10 = 0; uint64_t tick = 0; uintptr_t ret = 0; };
+        OutTraceRec g_outTrace[32];
+        std::atomic<uint32_t> g_outTraceIdx{0};
+        thread_local uintptr_t g_dispatchReturn = 0; // dev trace only: caller of the current damage apply
 
         // --- Hook 2: pa_StatApplyDelta (Damage dispatcher - 11 args) --------
         int64_t ApplyClassifiedDamage(void* targetOwner, uint16_t statusId,
@@ -2026,6 +2133,20 @@ namespace trinity::game
             // ---------------------------------------------------------------
             if (isEnemyTarget)
             {
+                OutTraceRec* trace = nullptr;
+                if ((st.oneHitKill || st.dmgOutMult != 1.0f) && delta < 0 && isHealth)
+                {
+                    trace = &g_outTrace[g_outTraceIdx.fetch_add(1, std::memory_order_relaxed) % 32];
+                    *trace = OutTraceRec{};
+                    trace->in = trace->out = delta; trace->status = statusId; trace->healthStatus = healthStatus;
+                    trace->ret = g_dispatchReturn ? g_dispatchReturn - mem::GameModule().base : 0;
+                    trace->bits = (healthStatusKnown ? 1u : 0u) | (isHealth ? 2u : 0u) | (verifiedAttacker ? 4u : 0u) |
+                                  (sourceCtx == verifiedAttacker ? 8u : 0u) | (context.definitionVerified ? 16u : 0u) |
+                                  (context.noDead ? 32u : 0u) | (context.victimRoot == owner ? 64u : 0u) |
+                                  (context.source == sourceCtx ? 128u : 0u) | (context.time == time ? 256u : 0u);
+                    trace->a6 = static_cast<uint8_t>(a6); trace->a7 = static_cast<uint8_t>(a7); trace->a8 = static_cast<uint8_t>(a8);
+                    trace->a9 = static_cast<uint8_t>(a9); trace->a10 = static_cast<uint8_t>(a10); trace->tick = GetTickCount64();
+                }
                 if ((st.oneHitKill || st.dmgOutMult != 1.0f) && healthStatusKnown && isHealth &&
                     delta < 0 && verifiedAttacker != 0)
                 {
@@ -2046,6 +2167,11 @@ namespace trinity::game
                                  static_cast<uint8_t>(a8), static_cast<uint8_t>(a9), static_cast<uint8_t>(a10)};
                     hit.health = ReadDamageHealthState(owner, healthStatus);
                     delta = damage_policy::ApplyOutgoing(hit, delta, st.oneHitKill, st.dmgOutMult);
+                    if (trace)
+                    {
+                        trace->out = delta; trace->hp = hit.health.current; trace->floor = hit.health.floor;
+                        trace->bits |= (hit.health.verified ? 512u : 0u) | (hit.health.nativeProtected ? 1024u : 0u);
+                    }
                 }
                 return oDamageApply(targetOwner, statusId, time, delta, sourceCtx, a6, a7, a8, a9, a10, out);
             }
@@ -2156,8 +2282,9 @@ namespace trinity::game
             }
             const auto* previous = g_damageContext;
             // Trivially destructible snapshot; no C++ unwinding objects in SEH wrapper.
+            g_dispatchReturn = reinterpret_cast<uintptr_t>(_ReturnAddress());
             const damage_policy::HitContext context = damage_policy::ContextForDispatch(
-                previous, reinterpret_cast<uintptr_t>(_ReturnAddress()), g_damageEventHpReturn);
+                previous, g_dispatchReturn, g_damageEventHpReturn);
             // Only 141FE7FD9's direct HP call can consume this context. Suspend it
             // through the original dispatcher so callbacks cannot borrow permission.
             __try
@@ -2892,6 +3019,25 @@ namespace trinity::game
         if (g_mountDescLockInit)
             LeaveCriticalSection(&g_mountDescLock);
         return out->actor >= kMinPointer;
+    }
+
+    // Dev: outgoing hits while damage mult / one-hit kill is on, newest last. bits: 1 status known, 2 is health,
+    // 4 party attacker, 8 source==attacker, 16 definition ok, 32 noDead, 64 victim match, 128 source match,
+    // 256 time match, 512 enemy HP read, 1024 enemy protected.
+    int OutTraceRead(int64_t* in, int64_t* out, int64_t* hp, uint32_t* bits, uint32_t* flags, uint64_t* tick, int maxRows,
+                     uint32_t* ids, uint64_t* rets)
+    {
+        const uint32_t end = g_outTraceIdx.load(std::memory_order_relaxed);
+        int n = 0;
+        for (uint32_t i = (end > 32 ? end - 32 : 0); i < end && n < maxRows; ++i, ++n)
+        {
+            const auto& r = g_outTrace[i % 32];
+            in[n] = r.in; out[n] = r.out; hp[n] = r.hp; bits[n] = r.bits; tick[n] = r.tick;
+            flags[n] = r.a6 | (r.a7 << 8) | (r.a8 << 16) | (static_cast<uint32_t>(r.a9) << 24);
+            if (ids) ids[n] = r.status | (static_cast<uint32_t>(r.healthStatus) << 16);
+            if (rets) rets[n] = r.ret;
+        }
+        return n;
     }
 
     // Dev: incoming health/stat hits on the player, newest last (fall-damage flag research).

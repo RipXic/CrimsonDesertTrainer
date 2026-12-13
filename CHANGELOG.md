@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.22 beta - 2026-12-12
+Game version 2.07.01 (build 1.0.0.4014).
+
+### Fixed
+- Damage multiplier and one-hit kill work again. Game update 2.07 rebuilt the game's combat-hit code, so the trainer
+  could no longer tell real combat hits apart and left all damage unchanged. It now reads the new layout from the
+  game's own code. Tested in fights: x5 multiplies a sword hit five times, one-hit kill takes exactly the enemy's
+  remaining health. Enemies the game protects (for example story characters that must not die) are still left alone.
+- Free flight, True flight, super run, super jump and mount speed now work next to other mods that hook the game's
+  movement code, such as MasterLooter.asi and Regimented Kliff.asi. Before, the trainer turned these off with
+  "not on this version". It now checks that the rest of that game code is unchanged and works on top of the other mod.
+
 ## 1.0.21 beta - 2026-12-11
 Game version 2.07.01 (build 1.0.0.4014). Made and tested for the 2.07.01 game update.
 

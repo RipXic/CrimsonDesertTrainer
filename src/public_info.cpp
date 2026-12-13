@@ -75,6 +75,54 @@ static std::string foreign_patches() {
     return out;
 }
 
+// 2026-12-12: MasterLooter.asi / Regimented Kliff.asi (and DMM code caves) put a jump at the start of the game's movement
+// update, so kSig_MoveUpdate no longer matches and flight / super run / jump / mount speed stayed off. On a game version
+// whose address we know, accept that address when (1) its first bytes are a jump into another mod, and (2) the rest of the
+// function is byte-identical to the exe file on disk. MinHook then hooks on top of the other mod's jump (it copies the jump
+// into our trampoline), so both mods run: trainer -> other mod -> game. Returns 0 when anything does not check out.
+static bool exe_file_bytes(uintptr_t rva, uint8_t* out, size_t n) {
+    const uintptr_t base = game_base(); if (!base) return false;
+    IMAGE_DOS_HEADER dos{}; if (!read_as(base, dos) || dos.e_magic != IMAGE_DOS_SIGNATURE) return false;
+    IMAGE_NT_HEADERS64 nt{}; if (!read_as(base + dos.e_lfanew, nt) || nt.Signature != IMAGE_NT_SIGNATURE) return false;
+    const uintptr_t sec0 = base + dos.e_lfanew + offsetof(IMAGE_NT_HEADERS64, OptionalHeader) + nt.FileHeader.SizeOfOptionalHeader;
+    for (int i = 0; i < nt.FileHeader.NumberOfSections && i < 96; ++i) {
+        IMAGE_SECTION_HEADER s{}; if (!read_as(sec0 + i * sizeof s, s)) return false;
+        if (rva < s.VirtualAddress || rva + n > s.VirtualAddress + s.SizeOfRawData) continue;
+        wchar_t path[MAX_PATH] = {}; if (!GetModuleFileNameW(nullptr, path, MAX_PATH)) return false;
+        std::ifstream f(path, std::ios::binary); if (!f) return false;
+        f.seekg((std::streamoff)(s.PointerToRawData + (rva - s.VirtualAddress)));
+        return (bool)f.read(reinterpret_cast<char*>(out), (std::streamsize)n);
+    }
+    return false;
+}
+uintptr_t move_update_under_foreign_jump() {
+    const int gb = game_build(); const uintptr_t base = game_base();
+    const uintptr_t rva = gb == 4014 ? 0x47B1D60 : gb == 3999 ? 0x47B1C90 : gb == 3850 ? 74933104 : gb == 3840 ? 74933344 : 0;
+    if (!rva || !base) return 0;
+    const uintptr_t p = base + rva;
+    uint8_t mem[96] = {}, disk[96] = {};
+    if (!safe_read(p, mem, sizeof mem) || !exe_file_bytes(rva, disk, sizeof disk)) return 0;
+    static const uint8_t kStart[5] = { 0x48, 0x8B, 0xC4, 0x4C, 0x89 };
+    if (memcmp(disk, kStart, 5) != 0) return 0;               // the file itself is not the function we know
+    if (memcmp(mem, kStart, 5) == 0) return 0;                // untouched: the normal signature path handles it
+    uintptr_t t = jump_target(p); std::string who;
+    for (int hop = 0; hop < 4 && t; ++hop) { who = module_of(t); if (!who.empty()) break; t = jump_target(t); }
+    if (!jump_target(p)) { log("[move] start of the movement update is changed but is not a jump - left off"); return 0; }
+    // bytes the jump took: E9 rel32 = 5, FF 25 [rip] = 6 (14 with the address inline), mov rax,imm64 + jmp rax = 12
+    int32_t rel = 0; memcpy(&rel, mem + 2, 4);
+    const size_t took = mem[0] == 0xE9 ? 5 : mem[0] == 0xFF ? (rel == 0 ? 14 : 6) : 12;
+    // compare from the next whole original instruction (mov rax,rsp | mov [rax+20],r9 | mov [rax+10],rdx | push rbp | push r14),
+    // so a hooker that pads the cut instruction with nop / int3 still passes
+    static const size_t kBounds[] = { 3, 7, 11, 12, 14 };
+    size_t patched = 14; for (size_t b : kBounds) if (b >= took) { patched = b; break; }
+    if (memcmp(mem + patched, disk + patched, sizeof mem - patched) != 0) {
+        log("[move] movement update is jumped to %s and its body differs from the exe file - left off", who.empty() ? "(unknown)" : who.c_str());
+        return 0;
+    }
+    log("[move] movement update starts with a jump to %s, rest of the function unchanged - hooking on top of it", who.empty() ? "another mod" : who.c_str());
+    return p;
+}
+
 static std::string g_reportMsg;
 static void make_report() {
     std::string r = "Crimson Desert Trainer report\r\n=============================\r\n";

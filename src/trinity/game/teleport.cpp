@@ -3,6 +3,9 @@
 // tools\port_sources.py: includes route through trinity_glue.h, teleport hotkey removed.
 #include "teleport.h"
 namespace wb { void guard_tx_enter(); void guard_tx_leave(); }   // Crimson Bridge guard
+#include <cstdint>
+#include <string_view>
+namespace wb { uintptr_t move_update_under_foreign_jump(); bool sig_gate_allows(std::string_view pattern, const char* name); }   // public_info.cpp / sigs.cpp
 #include <atomic>
 namespace wb { extern std::atomic<bool> g_features_off; }   // hot reload: this copy handed its features over
 #include <cmath>
@@ -2516,9 +2519,26 @@ namespace trinity::game
 
     bool Teleport::Install()
     {
-        if (!mem::InstallHook("teleport: movement-update", kSig_MoveUpdate, "position tracking disabled",
+        if (!mem::InstallHook("teleport: movement-update", kSig_MoveUpdate, "",
                               &hkMoveUpdate, &oMoveUpdate, &g_moveUpdateTarget))
-            return false;
+        {
+            // 2026-12-12: another mod (MasterLooter, Regimented Kliff, DMM) put a jump at the start: hook on top of it
+            // when the address is known for this game version and the rest of the function is unchanged (public_info.cpp).
+            const uintptr_t p = ::wb::sig_gate_allows(kSig_MoveUpdate, "move_update") ? ::wb::move_update_under_foreign_jump() : 0;
+            void* t = reinterpret_cast<void*>(p);
+            MH_STATUS cs = p ? MH_CreateHook(t, reinterpret_cast<void*>(&hkMoveUpdate), reinterpret_cast<void**>(&oMoveUpdate)) : MH_ERROR_NOT_EXECUTABLE;
+            if (cs == MH_ERROR_ALREADY_CREATED && oMoveUpdate) cs = MH_OK;
+            if (cs == MH_OK) cs = MH_EnableHook(t);
+            if (!p || cs != MH_OK)
+            {
+                if (p) LOG_ERR("teleport: movement-update hook on top of the other mod failed (%s).", MH_StatusToString(cs));
+                LOG_ERR("teleport: movement-update signature NOT FOUND - position tracking disabled.");
+                oMoveUpdate = nullptr;
+                return false;
+            }
+            g_moveUpdateTarget = t;
+            LOG_OK("teleport: movement-update hook installed on top of another mod's hook @ %p", t);
+        }
 
         // Resolve the fast-travel trigger + the destination registry global.
         // Non-fatal if missing: position tracking still works, the fast-travel
