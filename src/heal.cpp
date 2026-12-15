@@ -127,7 +127,14 @@ static void ensure_locked() {
     const json cache = gate.is_object() ? gate.value("builds", json::object()).value(game_version(), json::object()).value("auto", json::object()) : json::object();
     std::ifstream rf(g_cfg.root + "\\heal_report_" + game_version() + ".json");
     json rep; if (rf) { try { rep = json::parse(rf); } catch (...) {} }
-    if (!cache.empty() && cache.value("build_id", "") == game_build_id() && cache.value("db", "") == db_stamp() && cache.value("engine", 1) == kHealEngineRev && rep.is_object() &&
+    // 1.0.24: a saved result with a feature OFF is checked again at every start. A result saved while another mod had
+    // patched that code (or before the game finished unpacking it) otherwise kept the feature off for good, even after
+    // the other mod was removed (god mode "not on this version yet" on 2.07.01 with no other mod installed).
+    size_t cachedOff = 0;
+    if (rep.is_object() && rep.contains("features") && rep["features"].is_array())
+        for (auto& f : rep["features"]) if (f.is_object() && !f.value("healed", false)) ++cachedOff;
+    if (cachedOff) log("[heal] game %s: the saved auto-heal result has %zu feature(s) off - checking again", game_version().c_str(), cachedOff);
+    if (!cachedOff && !cache.empty() && cache.value("build_id", "") == game_build_id() && cache.value("db", "") == db_stamp() && cache.value("engine", 1) == kHealEngineRev && rep.is_object() &&
         rep.value("build_id", "") == game_build_id() && !rep.value("dry_run", false) && (rep.value("excluded_refs", json::array()).empty() == !heal_pretend_unknown())) {
         std::string why; load_db(g_db, why);
         g_res = rep; g_fromCache = true; summarize_locked();

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.24 beta - 2026-12-15
+Game version 2.07.01 (build 1.0.0.4014).
+
+### Fixed
+- God mode / infinite stamina could stay "not available on this version" for good. The trainer saves which game code
+  it can use the first time it runs on a game version. If another mod had changed that code at that moment, the feature
+  stayed off even after the mod was removed. Features that are off are now checked again at every start (a few
+  seconds, in the background).
+
 ## 1.0.23 beta - 2026-12-15
 Game version 2.07.01 (build 1.0.0.4014).
 
