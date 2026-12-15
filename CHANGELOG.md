@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.23 beta - 2026-12-15
+Game version 2.07.01 (build 1.0.0.4014).
+
+### Fixed
+- Camp page: setting or adding Camp Funds, Provisions, Timber, Stone or Armaments puts them in the camp again. On game
+  2.07.01 the trainer could not read the storage names, so it did not find the camp and added the resources to your bag
+  instead, where camp missions and buildings cannot use them ("not enough funds"). Storages also show their real names
+  again in Items (for example Camp) instead of "Storage #0".
+
 ## 1.0.22 beta - 2026-12-12
 Game version 2.07.01 (build 1.0.0.4014).
 

@@ -2619,6 +2619,17 @@ namespace trinity::game
 
         g_storages.clear();
 
+        // The storage table is a lazy table on 3840+: its compat global only exists once the table was found by
+        // its rows, often after the install-time lookup already took the raw global (whose layout the row walk
+        // cannot read). On 4014 that left every storage as "Storage #N" and the Camp page writing camp resources
+        // into the bag. Switch to the compat table as soon as it is there.
+        if (const uintptr_t lz = ::wb::tbl_compat_global("inventoryinfo"))
+            if (lz != g_invTableGlobal)
+            {
+                LOG("inventory: storage table -> lazy table %p (was %p)", reinterpret_cast<void*>(lz), reinterpret_cast<void*>(g_invTableGlobal));
+                g_invTableGlobal = lz;
+            }
+
         const uintptr_t holder = CurrentHolder();
         if (!holder) return;
 

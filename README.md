@@ -4,7 +4,7 @@
 [![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-Crimson%20Desert%20Trainer-DA8E35)](https://www.nexusmods.com/crimsondesert/mods/4558)
 [![Latest release](https://img.shields.io/github/v/release/RipXic/CrimsonDesertTrainer?label=latest)](https://github.com/RipXic/CrimsonDesertTrainer/releases/latest)
 
-Source code of **Crimson Desert Trainer 1.0.22 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.07.01 /
+Source code of **Crimson Desert Trainer 1.0.23 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.07.01 /
 build 1.0.0.4014). This is exactly the code of the release on Nexus Mods: `xinput1_4.dll` (the loader) and `native.dll`
 (the trainer).
 
@@ -23,7 +23,8 @@ Pick the **Mod Updates** role there to get a ping for every new version.
 
 | Version | Game version | Release | SHA-256 of the zip |
 |---|---|---|---|
-| **1.0.22 beta** (latest) | 2.07.01 (1.0.0.4014) | [v1.0.22](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.22) | `f11b97784242bd6689ff60907f0d110ab45b7030959d0bc8a5f68adf1b1cae95` |
+| **1.0.23 beta** (latest) | 2.07.01 (1.0.0.4014) | [v1.0.23](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.23) | `ed761e2739b0200897f1227fab6108363783feb4fdf8c30c458c3039bdc4222d` |
+| 1.0.22 beta | 2.07.01 (1.0.0.4014) | [v1.0.22](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.22) | `f11b97784242bd6689ff60907f0d110ab45b7030959d0bc8a5f68adf1b1cae95` |
 | 1.0.21 beta | 2.07.01 (1.0.0.4014) | [v1.0.21](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.21) | `772767f1f5e4841a0042143639f0cecc47461614ff8bdddf934a2312ef90801f` |
 | 1.0.20 beta | 2.07.00 (1.0.0.3999) | [v1.0.20](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.20) | `400d378127d662aa73db1136f81d2ff668499bc79db707b592aef63962a2b38d` |
 | 1.0.19 beta | 2.07.00 (1.0.0.3999) | [v1.0.19](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.19) | `ff8d79fd608ead90e1fc83f762c4feef1d0aadd6719bc21de9cd67e37c5bf235` |
