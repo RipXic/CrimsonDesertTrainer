@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.26 beta - 2026-12-16
+Game version 2.07.01 (build 1.0.0.4014).
+
+### Fixed
+- Items page showing "No storages found yet" on some starts, and god mode / player features not taking effect, when
+  another mod also hooks the game's movement code (seen with Wyvern Bounty Carrier). The trainer used that movement code
+  to tell which character is you; without it, it searched the game's character list 64 entries at a time and started
+  over each time the game moved that list, so it could miss Kliff for the whole session. While Kliff is not found yet it
+  now checks the whole list at once, keeps its place when the list moves, and also asks the game's own controller which
+  body it drives. Tested with the movement code ignored from the first start: Kliff and every storage were found at once.
+
 ## 1.0.25 beta - 2026-12-15
 Game version 2.07.01 (build 1.0.0.4014).
 

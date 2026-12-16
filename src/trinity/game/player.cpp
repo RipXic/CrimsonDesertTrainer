@@ -770,14 +770,24 @@ namespace trinity::game
             static Cell retained[kMaxPlayers + kMaxMounts + 1]{};
             static uintptr_t lastManager = 0, lastData = 0;
             static uint32_t cursor = 0;
+            // Crimson Bridge 2026-12-16: the last confirmed possessor. Kept across ClearPlayerSets (which zeroes
+            // g_playerPossessor) so its pawn back-reference can name the player again without the movement hook.
+            static uintptr_t lastPoss = 0;
             if (lastManager != mgr || lastData != data)
             {
                 lastManager = static_cast<uintptr_t>(mgr);
                 lastData = static_cast<uintptr_t>(data);
-                cursor = 0;
+                // Crimson Bridge 2026-12-16: keep the cursor going (was reset to 0). With the movement hook off (another
+                // mod owns move_update and 1.0.24 left it off), a list that moves often kept the window on entries 0..63,
+                // and Kliff further down was never found: Player::Ready() stayed false and the Items page showed
+                // "No storages found yet" on some boots (MysticBacon, 2026-12-16).
                 for (auto& cell : retained) cell = {};
             }
-            Cell cells[96]{};
+            // While the player is not confirmed, look at the whole list (~400 live entries, a few thousand guarded reads,
+            // only until he is found); once he is, the rolling window of 64 is enough.
+            const bool playerKnown = g_owners[0].load(std::memory_order_relaxed) >= kMinPointer;
+            static Cell cells[1024 + 32]{};   // static: too big for the stack of a hooked game thread; one ticking thread
+            for (auto& c : cells) c = {};
             uint32_t cellCount = 0;
             auto addCell = [&](uint32_t index, uintptr_t expected = 0) {
                 uintptr_t owner = 0;
@@ -793,7 +803,20 @@ namespace trinity::game
             const uintptr_t moving = Teleport::GetMoveOwner();
             if (IsEquipmentPointer(moving) && PossessorRoundTrip(moving) && cellCount < std::size(cells))
                 cells[cellCount++] = {UINT32_MAX, moving};
-            const uint32_t budget = count < 64 ? count : 64;
+            // Hint 2, no hook needed: the possessor's pawn back-reference. Same checks as any other cell below.
+            if (lastPoss >= kMinPointer && (lastPoss & 7) == 0 && cellCount < std::size(cells))
+            {
+                uintptr_t pawn = 0;
+                if (ReadPtr(lastPoss + kOff_Possessor_Pawn, &pawn) && pawn != moving && IsEquipmentPointer(pawn) && PossessorRoundTrip(pawn))
+                {
+                    bool dup = false;
+                    for (uint32_t i = 0; i < cellCount; ++i) if (cells[i].owner == pawn) { dup = true; break; }
+                    if (!dup) cells[cellCount++] = {UINT32_MAX, pawn};
+                }
+            }
+            const uint32_t window = playerKnown ? 64u : 1024u;
+            const uint32_t budget = count < window ? count : window;
+            if (cursor >= count) cursor = 0;
             for (uint32_t n = 0; n < budget; ++n)
             {
                 if (cursor >= count) cursor = 0;
@@ -865,6 +888,8 @@ namespace trinity::game
 
             // PASS 2: Slot 0 is ALWAYS the active/controlled player, even if unidentified.
             g_playerPossessor.store(static_cast<uintptr_t>(playerPoss), std::memory_order_release);
+            if (!playerKnown) LOG_THROTTLE(2000, "player: found the controlled body in the character list (%u entries)", count);
+            lastPoss = static_cast<uintptr_t>(playerPoss);
             g_hpEntries[0].store(mainC.statArray, std::memory_order_release);
             g_actors[0].store(mainC.actor, std::memory_order_release);
             g_targetOwners[0].store(mainC.targetOwner, std::memory_order_release);
