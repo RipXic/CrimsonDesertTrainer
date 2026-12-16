@@ -41,11 +41,28 @@ bool heal_pretend_unknown() { const std::string p = pretend_unknown(); return !p
 bool heal_table_build(int b) { if (heal_pretend_unknown() && b == game_build()) return false; return b == 3479 || b == 3527 || b == 3462; }
 
 static bool seh_copy(const void* s, void* d, size_t n) { return safe_read((uintptr_t)s, d, n); }
+std::vector<std::pair<uintptr_t, std::vector<uint8_t>>> foreign_jump_file_bytes(size_t n);   // public_info.cpp
 static heal::Image live_image() {
     heal::Image img; size_t sz = 0; const uintptr_t b = game_base(&sz);
     img.base = b; img.size = sz; img.copy = seh_copy;
     for (auto& r : readable_regions(b, sz)) { heal::Range q; q.rva = r.start - b; q.len = r.size; q.exec = r.exec; q.ptr = (const uint8_t*)r.start; img.ranges.push_back(q); }
     img.finish();
+    // 2026-12-15: where another mod jumped away from a function the trainer hooks (WingedKliffMenu.asi: damage_apply,
+    // move_update), check the exe file's bytes there instead, split in as their own range (scans and reads see them)
+    static std::vector<std::vector<uint8_t>> kept;   // the overlay bytes must outlive the image (a few hundred bytes per run)
+    for (auto& fb : foreign_jump_file_bytes(512)) {
+        kept.push_back(std::move(fb.second)); const std::vector<uint8_t>& v = kept.back(); const size_t at = fb.first, n = v.size();
+        for (size_t i = 0; i < img.ranges.size(); ++i) {
+            const heal::Range r = img.ranges[i];
+            if (at < r.rva || at + n > r.rva + r.len) continue;
+            std::vector<heal::Range> parts;
+            if (at > r.rva) { heal::Range a = r; a.len = at - r.rva; parts.push_back(a); }
+            heal::Range o = r; o.rva = at; o.len = n; o.ptr = v.data(); parts.push_back(o);
+            if (at + n < r.rva + r.len) { heal::Range c = r; c.rva = at + n; c.len = r.rva + r.len - (at + n); c.ptr = r.ptr + (c.rva - r.rva); parts.push_back(c); }
+            img.ranges.erase(img.ranges.begin() + i); img.ranges.insert(img.ranges.begin() + i, parts.begin(), parts.end());
+            break;
+        }
+    }
     return img;
 }
 static std::string db_path() { return g_cfg.root + "\\heal_db.json"; }

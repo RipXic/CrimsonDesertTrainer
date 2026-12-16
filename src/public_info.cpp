@@ -46,6 +46,7 @@ static uintptr_t jump_target(uintptr_t p) {   // E9 rel32 / FF 25 [rip] / mov ra
     if (b[0] == 0x48 && b[1] == 0xB8 && b[10] == 0xFF && b[11] == 0xE0) { uintptr_t t; memcpy(&t, b + 2, 8); return t; }
     return 0;
 }
+static bool foreign_jump_known(const char* name);   // below
 static std::string foreign_patches() {
     const int gb = game_build();
     if ((gb != 3840 && gb != 3850 && gb != 3999 && gb != 4014) || !game_base()) return "";
@@ -70,7 +71,7 @@ static std::string foreign_patches() {
         if (who == self) continue;   // the trainer's own hook
         char bytes[24]; snprintf(bytes, sizeof bytes, "%02X %02X %02X %02X %02X", b[0], b[1], b[2], b[3], b[4]);
         out += std::string("  ") + f.feature + " (" + f.name + "): changed by " + (who.empty() ? std::string("another mod (unknown file)") : who)
-             + "  [start bytes " + bytes + "]\r\n";
+             + "  [start bytes " + bytes + "]" + (foreign_jump_known(f.name) ? " - trainer runs on top of it, both work" : "") + "\r\n";
     }
     return out;
 }
@@ -95,32 +96,63 @@ static bool exe_file_bytes(uintptr_t rva, uint8_t* out, size_t n) {
     }
     return false;
 }
-uintptr_t move_update_under_foreign_jump() {
-    const int gb = game_build(); const uintptr_t base = game_base();
-    const uintptr_t rva = gb == 4014 ? 0x47B1D60 : gb == 3999 ? 0x47B1C90 : gb == 3850 ? 74933104 : gb == 3840 ? 74933344 : 0;
+// 2026-12-15 (WingedKliffMenu.asi): the same for every function in kForeign - god mode's damage_apply too. Rules:
+// (1) the build id is one whose address we know, (2) the exe FILE at that address starts with the known bytes (so the
+// address is the verified function), (3) in memory the start is a jump into another module (not the trainer). The rest of
+// the function is no longer required to be unchanged: a player's report had move_update "body differs" next to 36 other
+// mods, and our hook only replaces the entry (MinHook copies the other mod's jump into our trampoline).
+struct ForeignFn { const char* name; uintptr_t rva3840, rva3850, rva3999, rva4014; uint8_t start[5]; };
+static const ForeignFn kForeign[] = {
+    { "stat_commit",  189899680, 194963536, 0xB4897A0, 0xB220570, { 0x66, 0x44, 0x89, 0x4C, 0x24 } },
+    { "damage_apply",  27136752,  27136480, 0x1A0D1E0, 0x1A0D2B0, { 0x48, 0x89, 0x5C, 0x24, 0x08 } },
+    { "move_update",   74933344,  74933104, 0x47B1C90, 0x47B1D60, { 0x48, 0x8B, 0xC4, 0x4C, 0x89 } },
+    { "loco_stepper",  62228976,  62228720, 0x3B82470, 0x3B82540, { 0x48, 0x8B, 0xC4, 0x48, 0x89 } },
+};
+static uintptr_t foreign_rva(const ForeignFn& f) {
+    const int gb = game_build();
+    return gb == 4014 ? f.rva4014 : gb == 3999 ? f.rva3999 : gb == 3850 ? f.rva3850 : gb == 3840 ? f.rva3840 : 0;
+}
+// address of a known function whose start another mod replaced with a jump, 0 when not (or when anything does not check out)
+static uintptr_t under_foreign_jump(const ForeignFn& f, std::string* whoOut, bool quiet) {
+    const uintptr_t rva = foreign_rva(f), base = game_base();
     if (!rva || !base) return 0;
     const uintptr_t p = base + rva;
-    uint8_t mem[96] = {}, disk[96] = {};
+    uint8_t mem[16] = {}, disk[16] = {};
     if (!safe_read(p, mem, sizeof mem) || !exe_file_bytes(rva, disk, sizeof disk)) return 0;
-    static const uint8_t kStart[5] = { 0x48, 0x8B, 0xC4, 0x4C, 0x89 };
-    if (memcmp(disk, kStart, 5) != 0) return 0;               // the file itself is not the function we know
-    if (memcmp(mem, kStart, 5) == 0) return 0;                // untouched: the normal signature path handles it
+    if (memcmp(disk, f.start, 5) != 0) return 0;                // the file itself is not the function we know
+    if (memcmp(mem, f.start, 5) == 0) return 0;                 // untouched: the normal signature path handles it
     uintptr_t t = jump_target(p); std::string who;
+    if (!t) { if (!quiet) log("[foreign] start of %s is changed but is not a jump - left off", f.name); return 0; }
     for (int hop = 0; hop < 4 && t; ++hop) { who = module_of(t); if (!who.empty()) break; t = jump_target(t); }
-    if (!jump_target(p)) { log("[move] start of the movement update is changed but is not a jump - left off"); return 0; }
-    // bytes the jump took: E9 rel32 = 5, FF 25 [rip] = 6 (14 with the address inline), mov rax,imm64 + jmp rax = 12
-    int32_t rel = 0; memcpy(&rel, mem + 2, 4);
-    const size_t took = mem[0] == 0xE9 ? 5 : mem[0] == 0xFF ? (rel == 0 ? 14 : 6) : 12;
-    // compare from the next whole original instruction (mov rax,rsp | mov [rax+20],r9 | mov [rax+10],rdx | push rbp | push r14),
-    // so a hooker that pads the cut instruction with nop / int3 still passes
-    static const size_t kBounds[] = { 3, 7, 11, 12, 14 };
-    size_t patched = 14; for (size_t b : kBounds) if (b >= took) { patched = b; break; }
-    if (memcmp(mem + patched, disk + patched, sizeof mem - patched) != 0) {
-        log("[move] movement update is jumped to %s and its body differs from the exe file - left off", who.empty() ? "(unknown)" : who.c_str());
-        return 0;
-    }
-    log("[move] movement update starts with a jump to %s, rest of the function unchanged - hooking on top of it", who.empty() ? "another mod" : who.c_str());
+    if (!who.empty() && who == module_of((uintptr_t)&under_foreign_jump)) return 0;   // our own hook (hot reload)
+    if (whoOut) *whoOut = who;
     return p;
+}
+uintptr_t fn_under_foreign_jump(const char* name) {
+    for (const ForeignFn& f : kForeign) if (!strcmp(f.name, name)) {
+        std::string who; const uintptr_t p = under_foreign_jump(f, &who, false);
+        if (p) log("[foreign] %s starts with a jump to %s - hooking on top of it (both mods run)", name, who.empty() ? "another mod" : who.c_str());
+        return p;
+    }
+    return 0;
+}
+uintptr_t move_update_under_foreign_jump() { return fn_under_foreign_jump("move_update"); }
+static bool foreign_jump_known(const char* name) {
+    for (const ForeignFn& f : kForeign) if (!strcmp(f.name, name)) return under_foreign_jump(f, nullptr, true) != 0;
+    return false;
+}
+// heal.cpp: the exe file's bytes for each known function another mod jumped away from, so the start-up check verifies the
+// game's own code underneath (it would otherwise count 0 hits and turn god mode / flight off)
+std::vector<std::pair<uintptr_t, std::vector<uint8_t>>> foreign_jump_file_bytes(size_t n) {
+    std::vector<std::pair<uintptr_t, std::vector<uint8_t>>> out;
+    for (const ForeignFn& f : kForeign) {
+        std::string who; if (!under_foreign_jump(f, &who, true)) continue;
+        std::vector<uint8_t> b(n);
+        if (!exe_file_bytes(foreign_rva(f), b.data(), n)) continue;
+        log("[heal] %s starts with a jump to %s - checking the game's own code under it", f.name, who.empty() ? "another mod" : who.c_str());
+        out.emplace_back(foreign_rva(f), std::move(b));
+    }
+    return out;
 }
 
 static std::string g_reportMsg;

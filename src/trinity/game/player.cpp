@@ -3,6 +3,9 @@
 // tools\port_sources.py: includes route through trinity_glue.h, teleport hotkey removed.
 #include "player.h"
 namespace wb { void guard_tx_enter(); void guard_tx_leave(); }   // Crimson Bridge guard
+#include <string_view>
+#include <MinHook.h>
+namespace wb { uintptr_t fn_under_foreign_jump(const char* name); bool sig_gate_allows(std::string_view pattern, const char* name); }   // public_info.cpp / sigs.cpp
 #include <atomic>
 #include <cmath>
 #include <algorithm>
@@ -2366,7 +2369,24 @@ namespace trinity::game
             }
             else
             {
-                LOG_ERR("player: damage-apply signature NOT FOUND.");
+                // 2026-12-15: WingedKliffMenu.asi (no fall damage while flying) jumps away from the start of damage_apply.
+                // Hook on top of its jump when the address is known for this game version (public_info.cpp): both mods run.
+                const uintptr_t p = ::wb::sig_gate_allows(kSig_DamageApply, "damage_apply") ? ::wb::fn_under_foreign_jump("damage_apply") : 0;
+                void* t = reinterpret_cast<void*>(p);
+                MH_STATUS cs = p ? MH_CreateHook(t, reinterpret_cast<void*>(&hkDamageApply), reinterpret_cast<void**>(&oDamageApply)) : MH_ERROR_NOT_EXECUTABLE;
+                if (cs == MH_ERROR_ALREADY_CREATED && oDamageApply) cs = MH_OK;
+                if (cs == MH_OK) cs = MH_EnableHook(t);
+                if (p && cs == MH_OK)
+                {
+                    g_damageHookTarget = t;
+                    LOG_OK("player: damage-apply hook installed on top of another mod's hook @ %p", t);
+                }
+                else
+                {
+                    if (p) LOG_ERR("player: damage-apply hook on top of the other mod failed (%s).", MH_StatusToString(cs));
+                    oDamageApply = nullptr;
+                    LOG_ERR("player: damage-apply signature NOT FOUND.");
+                }
             }
         }
         else

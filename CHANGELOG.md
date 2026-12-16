@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.25 beta - 2026-12-15
+Game version 2.07.01 (build 1.0.0.4014).
+
+### Fixed
+- God mode / infinite stamina / no fall damage now work next to Winged Kliff (WingedKliffMenu.asi) and other mods that
+  hook the game's damage code. Before, the trainer saw another mod's change at the start of that code and turned god
+  mode off. It now checks the game's original code under the other mod's change and runs on top of it, so both mods
+  work. Tested with Winged Kliff 5.1.9: a fall that took Kliff's full health was blocked, and Winged Kliff's own code
+  still ran.
+- Free flight, True flight, super run, super jump and teleport: when another mod hooks the start of the movement code,
+  the trainer no longer also requires the rest of that code to be unchanged. A player with Winged Kliff and many other
+  mods had these turned off because of that check.
+
 ## 1.0.24 beta - 2026-12-15
 Game version 2.07.01 (build 1.0.0.4014).
 
