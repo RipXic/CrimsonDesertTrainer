@@ -251,7 +251,16 @@ void speed_loco(uintptr_t comp, float* pDt, void* orig, uintptr_t ctlProxy, bool
                 if (mountOn && mm > 1.0f && proxy == ctlProxy && now - g_mountScaledAt.load(std::memory_order_relaxed) > 300) { act = A_RIDER; mult = mm; }
             } else if (superRun && superMult > 1.0f && !runBlocked) {
                 g_lastRunSpeed.store(hs, std::memory_order_relaxed);
+                // 2026-12-17 (RipXic: "it doesn't stop right away, feels like sliding"): the boost also multiplied the game's own
+                // stop - x2 run = twice the distance after the key is released. No boost while the game brakes: its stop state
+                // (character control +0x9D bit 0x40, set from key release until he stands), or the speed it asks for is
+                // falling (under 80 % of the peak of the last 250 ms; covers builds where that bit is somewhere else).
+                static float s_peak = 0.0f; static ULONGLONG s_peakAt = 0;
+                if (hs >= s_peak || now - s_peakAt > 250) { s_peak = hs; s_peakAt = now; }
+                bool braking = hs < s_peak * 0.8f;
+                { uint64_t a = 0, c = 0, v = 0; if (proxy == ctlProxy && raw64(ctlProxy + 0x68, a) && a && raw64(a + 0x40, c) && c && raw64(c + 0x98, v) && ((v >> 40) & 0x40)) braking = true; }
                 if (g_runSprintOnly.load(std::memory_order_relaxed) && hs < g_runSprintMin.load(std::memory_order_relaxed)) g_nSprintSkip.fetch_add(1, std::memory_order_relaxed);
+                else if (braking) g_nSprintSkip.fetch_add(1, std::memory_order_relaxed);
                 else { act = A_RUN; mult = superMult; }
             } else if (kind == K_CTL) g_lastRunSpeed.store(hs, std::memory_order_relaxed);
         }

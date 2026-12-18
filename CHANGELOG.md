@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.29 beta - 2026-12-17
+Game version 2.07.03 (build 1.0.0.4090).
+
+### Fixed
+- Flight stopped and left you hanging in the falling pose when you had already opened the glide yourself before turning
+  flight on (jump, glide, then F / LB + A); after a few seconds the game then moved you back to an earlier spot. The
+  trainer's own key press closed your glide. It now keeps a glide that is already open.
+- A glide that closes during flight is opened again from 4 m above the take-off point (was 10 m), so a low hover no
+  longer stays in the falling pose.
+- Movement speed: the character slid on after you let go of the move key (at x2 about twice the normal stopping
+  distance). The boost is now off while the game brakes, so you stop like normal.
+- A long message about Transmog, Abyss Links and "Open a game page" appeared on screen about a minute after every game
+  start (new in 1.0.28). Those are unfinished features; nothing was switched off. The message is gone.
+
 ## 1.0.28 beta - 2026-12-17
 Game version 2.07.03 (build 1.0.0.4090).
 

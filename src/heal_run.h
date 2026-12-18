@@ -304,6 +304,7 @@ inline json run_heal(const Image& img, const json& db, const HealOpts& o, const 
         for (auto& n : f.value("anchors", json::array())) { const json& av = out["anchors"].value(n.get<std::string>(), json::object()); if (!av.value("ok", false)) reasons.push_back(n.get<std::string>() + ": " + av.value("why", "no anchor")); }
         for (auto& n : f.value("layouts", json::array())) { const json& lv = out["layouts"].value(n.get<std::string>(), json::object()); if (!lv.value("ok", false)) reasons.push_back(n.get<std::string>() + ": " + lv.value("why", "layout not checked")); }
         fe["healed"] = reasons.empty(); fe["reasons"] = reasons;
+        if (f.value("quiet", false)) fe["quiet"] = true;   // research / unfinished: never in the on-screen message
         out["features"].push_back(fe);
     }
     return out;

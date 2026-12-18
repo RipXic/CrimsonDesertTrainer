@@ -1991,8 +1991,13 @@ namespace trinity::game
                         // the glide closed (terrain touch, landing on a ledge...): ask again after 0.5 s, at most every 2.5 s
                         if (s_glideStep == 2 && gOpen == 0) {
                             if (!s_glideClosedSince) s_glideClosedSince = nowF;
-                            if (nowF - s_glideClosedSince >= 500 && nowF - s_glideLastTry >= 2500 && yNow_ - s_groundRef >= 10.0f && !in.down) { s_glideStep = 0; LOG("[flight] glide closed - opening it again"); }
+                            // 2026-12-17: 4 m is enough room (an attempt gives up after losing 2.5 m). With 10 m a hover 8 m up stayed
+                            // in the falling pose for good and the game's stuck reset moved him after ~9 s (RipXic's recording).
+                            if (nowF - s_glideClosedSince >= 500 && nowF - s_glideLastTry >= 2500 && yNow_ - s_groundRef >= 4.0f && !in.down) { s_glideStep = 0; LOG("[flight] glide closed - opening it again"); }
                         } else s_glideClosedSince = 0;
+                        // 2026-12-17: the glide is already open (the player opened it with his own jump before F): done. Space is
+                        // also the game's "close the glide" key - our own press closed it and left him hovering in the falling pose.
+                        if (s_glideStep == 0 && gOpen == 1) { s_glideStep = 2; LOG("[flight] glide already open - kept"); }
                         // not while the take-off still pushes him up (the game opens the glide only while falling), and >= 6 m above the ground
                         if (s_glideStep == 0 && s_tfTakeoff == 0 && nowF - s_flyAirSince >= 450 && (s_flyFromAir || yNow_ - s_groundRef >= 10.0f) && GetForegroundWindow()) {
                             INPUT ki{}; ki.type = INPUT_KEYBOARD; ki.ki.wScan = 0x39; ki.ki.dwFlags = KEYEVENTF_SCANCODE;

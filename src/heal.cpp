@@ -230,7 +230,8 @@ void heal_init() {
         Sleep(45000);
         std::vector<std::string> off;
         { std::lock_guard<std::recursive_mutex> lk2(g_hm);
-          if (g_res.is_object()) for (auto& f : g_res["features"]) if (!f.value("healed", false) && !fixed_by_hand(f)) off.push_back(f["label"].get<std::string>()); }
+          if (g_res.is_object()) for (auto& f : g_res["features"]) if (!f.value("healed", false) && !fixed_by_hand(f) && !f.value("quiet", false)) off.push_back(f["label"].get<std::string>()); }
+        // "quiet" (heal_db): research / unfinished features - in the log and the report, never in the on-screen message
         if (off.empty()) return;
         std::string t = "Game " + game_version() + " - not available yet: "; for (size_t i = 0; i < off.size(); ++i) t += (i ? ", " : "") + off[i];
         log("[heal] %s", t.c_str()); toast(t + std::string(". Everything else is on. ") + (WB_PUBLIC ? "(Settings page)" : "(Bridge > Update status)"));

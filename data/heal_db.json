@@ -1631,7 +1631,8 @@
     "tm.hide"
    ],
    "id": "transmog_barber",
-   "label": "Transmog tab in the barber (experimental)"
+   "label": "Transmog tab in the barber (experimental)",
+   "quiet": true
   },
   {
    "anchors": [
@@ -1641,7 +1642,8 @@
     "tm.swap_dtor"
    ],
    "id": "transmog_live",
-   "label": "Transmog live slot rebuild (looks change at once, Hidden)"
+   "label": "Transmog live slot rebuild (looks change at once, Hidden)",
+   "quiet": true
   },
   {
    "anchors": [
@@ -1649,7 +1651,8 @@
     "tm.partlookup"
    ],
    "id": "transmog_hidden",
-   "label": "Transmog Hidden (part visibility hook)"
+   "label": "Transmog Hidden (part visibility hook)",
+   "quiet": true
   },
   {
    "anchors": [
@@ -1657,7 +1660,8 @@
     "tm.name_hash"
    ],
    "id": "transmog_page_camera",
-   "label": "Transmog page preview camera (experimental)"
+   "label": "Transmog page preview camera (experimental)",
+   "quiet": true
   },
   {
    "anchors": [
@@ -1670,14 +1674,16 @@
     "tm.swap_dtor"
    ],
    "id": "transmog_wrapper_swap",
-   "label": "Transmog wrapper swap (any look, rows untouched)"
+   "label": "Transmog wrapper swap (any look, rows untouched)",
+   "quiet": true
   },
   {
    "anchors": [
     "abyss.skillpoint_list_decode"
    ],
    "id": "abyss_links",
-   "label": "Abyss Links per character (skill points)"
+   "label": "Abyss Links per character (skill points)",
+   "quiet": true
   },
   {
    "anchors": [
@@ -1687,7 +1693,8 @@
     "ui.show_view_fn"
    ],
    "id": "ui_open_panel",
-   "label": "Open a game page by id (test)"
+   "label": "Open a game page by id (test)",
+   "quiet": true
   }
  ],
  "gate_layout_deps": {
