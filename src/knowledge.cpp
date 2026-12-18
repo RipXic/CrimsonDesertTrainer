@@ -276,7 +276,10 @@ static void load_default_excludes() {
         // function 0x1199610 (port_fuzzy.py) by the same IsLearned call order; every site checked: return address of a call to IsLearned
         { "1.0.0.3999", { 0x2596A71, 0x2596AD7, 0x25DDF65, 0xF2BCCE, 0x119A298, 0x119A3BE } },
         // exe 1.0.0.4014 (12/11): same code +0xD0; IsLearned 0x246E440 is the call right before each of the six sites
-        { "1.0.0.4014", { 0x2596B41, 0x2596BA7, 0x25DE035, 0xF2BD9E, 0x119A368, 0x119A48E } } };
+        { "1.0.0.4014", { 0x2596B41, 0x2596BA7, 0x25DE035, 0xF2BD9E, 0x119A368, 0x119A48E } },
+        // game 2.07.03 (1.0.0.4090, 12/17): IsLearned 0x2470BF0; each site is the return address of a call to it (three from the heal,
+        // three by the neighbour shift, the skill-tree pair still 0x126 apart)
+        { "1.0.0.4090", { 0x25992F1, 0x2599357, 0x25E07E5, 0xF2C59E, 0x119C688, 0x119C7AE } } };
     const std::string id = game_build_id(); const std::string ver = id.substr(0, id.find('|'));
     auto it = heal_pretend_unknown() ? kByBuild.end() : kByBuild.find(ver);
     std::vector<uintptr_t> healed;   // other builds: all six quest-safe call sites self-healed (pattern + same code + call -> IsLearned)

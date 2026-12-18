@@ -49,19 +49,19 @@ static uintptr_t jump_target(uintptr_t p) {   // E9 rel32 / FF 25 [rip] / mov ra
 static bool foreign_jump_known(const char* name);   // below
 static std::string foreign_patches() {
     const int gb = game_build();
-    if ((gb != 3840 && gb != 3850 && gb != 3999 && gb != 4014) || !game_base()) return "";
-    // rva on 3840 / on 3850 (2.06.01: same start bytes, from the 3850 sig_cache) / on 3999 (2.07: heal report, same start bytes) / on 4014 (2.07.01: heal report)
-    struct Fn { const char* name; const char* feature; uintptr_t rva3840, rva3850, rva3999, rva4014; uint8_t start[5]; };
+    if ((gb != 3840 && gb != 3850 && gb != 3999 && gb != 4014 && gb != 4090) || !game_base()) return "";
+    // rva on 3840 / on 3850 (2.06.01: same start bytes, from the 3850 sig_cache) / on 3999 (2.07: heal report, same start bytes) / on 4014 (2.07.01: heal report) / on 4090 (2.07.03: sig_cache, same start bytes)
+    struct Fn { const char* name; const char* feature; uintptr_t rva3840, rva3850, rva3999, rva4014, rva4090; uint8_t start[5]; };
     static const Fn kFns[] = {
-        { "stat_commit",  "God mode / infinite stamina",            189899680, 194963536, 0xB4897A0, 0xB220570, { 0x66, 0x44, 0x89, 0x4C, 0x24 } },
-        { "damage_apply", "God mode / no fall damage / damage",      27136752,  27136480, 0x1A0D1E0, 0x1A0D2B0, { 0x48, 0x89, 0x5C, 0x24, 0x08 } },
-        { "move_update",  "Flight / super run / super jump / Add item", 74933344, 74933104, 0x47B1C90, 0x47B1D60, { 0x48, 0x8B, 0xC4, 0x4C, 0x89 } },
-        { "loco_stepper", "Super run / mount speed",                 62228976,  62228720, 0x3B82470, 0x3B82540, { 0x48, 0x8B, 0xC4, 0x48, 0x89 } },
+        { "stat_commit",  "God mode / infinite stamina",            189899680, 194963536, 0xB4897A0, 0xB220570, 0xB36FA70, { 0x66, 0x44, 0x89, 0x4C, 0x24 } },
+        { "damage_apply", "God mode / no fall damage / damage",      27136752,  27136480, 0x1A0D1E0, 0x1A0D2B0, 0x1A0F930, { 0x48, 0x89, 0x5C, 0x24, 0x08 } },
+        { "move_update",  "Flight / super run / super jump / Add item", 74933344, 74933104, 0x47B1C90, 0x47B1D60, 0x47B4630, { 0x48, 0x8B, 0xC4, 0x4C, 0x89 } },
+        { "loco_stepper", "Super run / mount speed",                 62228976,  62228720, 0x3B82470, 0x3B82540, 0x3B84DF0, { 0x48, 0x8B, 0xC4, 0x48, 0x89 } },
     };
     const std::string self = module_of((uintptr_t)&foreign_patches);
     std::string out;
     for (const Fn& f : kFns) {
-        const uintptr_t p = game_base() + (gb == 4014 ? f.rva4014 : gb == 3999 ? f.rva3999 : gb == 3850 ? f.rva3850 : f.rva3840); uint8_t b[5] = {};
+        const uintptr_t p = game_base() + (gb == 4090 ? f.rva4090 : gb == 4014 ? f.rva4014 : gb == 3999 ? f.rva3999 : gb == 3850 ? f.rva3850 : f.rva3840); uint8_t b[5] = {};
         if (!safe_read(p, b, sizeof b) || memcmp(b, f.start, sizeof b) == 0) continue;   // untouched
         uintptr_t t = jump_target(p); std::string who;
         for (int hop = 0; hop < 4 && t; ++hop) {   // relays (MinHook-style) sit in memory that belongs to no module
@@ -101,16 +101,16 @@ static bool exe_file_bytes(uintptr_t rva, uint8_t* out, size_t n) {
 // address is the verified function), (3) in memory the start is a jump into another module (not the trainer). The rest of
 // the function is no longer required to be unchanged: a player's report had move_update "body differs" next to 36 other
 // mods, and our hook only replaces the entry (MinHook copies the other mod's jump into our trampoline).
-struct ForeignFn { const char* name; uintptr_t rva3840, rva3850, rva3999, rva4014; uint8_t start[5]; };
+struct ForeignFn { const char* name; uintptr_t rva3840, rva3850, rva3999, rva4014, rva4090; uint8_t start[5]; };
 static const ForeignFn kForeign[] = {
-    { "stat_commit",  189899680, 194963536, 0xB4897A0, 0xB220570, { 0x66, 0x44, 0x89, 0x4C, 0x24 } },
-    { "damage_apply",  27136752,  27136480, 0x1A0D1E0, 0x1A0D2B0, { 0x48, 0x89, 0x5C, 0x24, 0x08 } },
-    { "move_update",   74933344,  74933104, 0x47B1C90, 0x47B1D60, { 0x48, 0x8B, 0xC4, 0x4C, 0x89 } },
-    { "loco_stepper",  62228976,  62228720, 0x3B82470, 0x3B82540, { 0x48, 0x8B, 0xC4, 0x48, 0x89 } },
+    { "stat_commit",  189899680, 194963536, 0xB4897A0, 0xB220570, 0xB36FA70, { 0x66, 0x44, 0x89, 0x4C, 0x24 } },
+    { "damage_apply",  27136752,  27136480, 0x1A0D1E0, 0x1A0D2B0, 0x1A0F930, { 0x48, 0x89, 0x5C, 0x24, 0x08 } },
+    { "move_update",   74933344,  74933104, 0x47B1C90, 0x47B1D60, 0x47B4630, { 0x48, 0x8B, 0xC4, 0x4C, 0x89 } },
+    { "loco_stepper",  62228976,  62228720, 0x3B82470, 0x3B82540, 0x3B84DF0, { 0x48, 0x8B, 0xC4, 0x48, 0x89 } },
 };
 static uintptr_t foreign_rva(const ForeignFn& f) {
     const int gb = game_build();
-    return gb == 4014 ? f.rva4014 : gb == 3999 ? f.rva3999 : gb == 3850 ? f.rva3850 : gb == 3840 ? f.rva3840 : 0;
+    return gb == 4090 ? f.rva4090 : gb == 4014 ? f.rva4014 : gb == 3999 ? f.rva3999 : gb == 3850 ? f.rva3850 : gb == 3840 ? f.rva3840 : 0;
 }
 // address of a known function whose start another mod replaced with a jump, 0 when not (or when anything does not check out)
 static uintptr_t under_foreign_jump(const ForeignFn& f, std::string* whoOut, bool quiet) {

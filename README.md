@@ -4,8 +4,8 @@
 [![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-Crimson%20Desert%20Trainer-DA8E35)](https://www.nexusmods.com/crimsondesert/mods/4558)
 [![Latest release](https://img.shields.io/github/v/release/RipXic/CrimsonDesertTrainer?label=latest)](https://github.com/RipXic/CrimsonDesertTrainer/releases/latest)
 
-Source code of **Crimson Desert Trainer 1.0.26 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.07.01 /
-build 1.0.0.4014). This is exactly the code of the release on Nexus Mods: `xinput1_4.dll` (the loader) and `native.dll`
+Source code of **Crimson Desert Trainer 1.0.27 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.07.03 /
+build 1.0.0.4090). This is exactly the code of the release on Nexus Mods: `xinput1_4.dll` (the loader) and `native.dll`
 (the trainer).
 
 Single-player only. Fan-made, not affiliated with Pearl Abyss.
@@ -23,7 +23,8 @@ Pick the **Mod Updates** role there to get a ping for every new version.
 
 | Version | Game version | Release | SHA-256 of the zip |
 |---|---|---|---|
-| **1.0.26 beta** (latest) | 2.07.01 (1.0.0.4014) | [v1.0.26](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.26) | `c0670f7e5b6f574a93cc8c264d1c4a8974ad77a074ee389b49ee2c2599621890` |
+| **1.0.27 beta** (latest) | 2.07.03 (1.0.0.4090) | [v1.0.27](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.27) | `becda7baf315db2234dce770b625fb281dbd23a1db50ddef03f351ca6b429397` |
+| 1.0.26 beta | 2.07.01 (1.0.0.4014) | [v1.0.26](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.26) | `c0670f7e5b6f574a93cc8c264d1c4a8974ad77a074ee389b49ee2c2599621890` |
 | 1.0.25 beta | 2.07.01 (1.0.0.4014) | [v1.0.25](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.25) | `a058c962174482cc7fdb51c34708284d13dd32e8e2c237e7936978dce71b6d51` |
 | 1.0.24 beta | 2.07.01 (1.0.0.4014) | [v1.0.24](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.24) | `1c7f7b7948afde00ed60d35119f3a6782e136b9b7e6fa0ac43a8bf4e22b7d370` |
 | 1.0.23 beta | 2.07.01 (1.0.0.4014) | [v1.0.23](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.23) | `ed761e2739b0200897f1227fab6108363783feb4fdf8c30c458c3039bdc4222d` |

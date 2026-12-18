@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.27 beta - 2026-12-17
+Game version 2.07.03 (build 1.0.0.4090). Made and tested for the 2.07.03 game update. Still works on 2.07.01.
+
+### Fixed
+- After the 2.07.03 game update the trainer started in update safe mode: the Items page (add item, silver, camp), teleport
+  and Nexus travel, game speed / weather / time, perfect parry and auto counter, skills, trust, pets, mounts, ride in town
+  and dispatch missions were off. All of them are ported to the new game build and on again.
+
+Tested on 2.07.03: add item and silver, camp resources, teleport (instant and Nexus travel to the map marker), free flight,
+game speed / time / weather switches, mounts, ride in town, stealth, skill lending and every feature switch on and off.
+Not tested in a fight on 2.07.03: perfect parry, auto counter, damage multiplier.
+
 ## 1.0.26 beta - 2026-12-16
 Game version 2.07.01 (build 1.0.0.4014).
 
