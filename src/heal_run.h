@@ -262,6 +262,9 @@ inline json run_heal(const Image& img, const json& db, const HealOpts& o, const 
                     const json& rr = a["refs"][rv]; if (!rr.contains("bytes")) continue;
                     Cmp c = compare_code(from_hex(rr["bytes"]), cur, rr.value("skip", 0), a.value("max_ins", o.max_ins), nullptr);
                     if (c.verdict == V_SAME) { same = true; why += ", same code as " + rv; break; }
+                    // 2026-12-17: same code where only TLS slot constants moved by exactly the shift measured on this build is
+                    // the same function (patterns already heal on this verdict; anchors refused it: ride in town, pets on 4090)
+                    if (c.verdict == V_LAYOUT) { same = true; why += ", " + c.why + " vs " + rv; break; }
                     best = c.why + " (vs " + rv + ")";
                 }
                 if (!same) { okA = false; why = best; }
@@ -288,8 +291,12 @@ inline json run_heal(const Image& img, const json& db, const HealOpts& o, const 
     for (auto& f : db.value("features", json::array())) {
         json fe = { {"id", f["id"]}, {"label", f["label"]} }; std::vector<std::string> reasons;
         for (auto& n : f.value("sigs", json::array())) {
-            bool any = false, okN = false; std::string w;
-            for (auto& e : out["sigs"]) if (name_in(e["names"], n) || name_in(e["names"], "kSig_" + n.get<std::string>())) { any = true; if (e["healed"] && e["count"] != json(0)) okN = true; else if (w.empty() && !e["healed"]) w = e["why"]; }
+            bool any = false, okN = false, allZero = true; std::string w;
+            for (auto& e : out["sigs"]) if (name_in(e["names"], n) || name_in(e["names"], "kSig_" + n.get<std::string>())) { any = true; if (e["healed"] && e["count"] != json(0)) okN = true; else if (w.empty() && !e["healed"]) w = e["why"];
+                if (!e["healed"] || e["count"] != json(0)) allZero = false; }
+            // 2026-12-17: every variant has no hits here AND had none on the verified build it was compared with: that build
+            // worked without this pattern (3840+ read the tables another way), so it cannot be what turns the feature off
+            if (any && !okN && allZero) okN = true;
             if (any && !okN && w.empty()) w = "no verified variant finds it on this build";
             if (!any) reasons.push_back(n.get<std::string>() + ": not verified on the previous build");
             else if (!okN) reasons.push_back(n.get<std::string>() + ": " + w);

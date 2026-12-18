@@ -80,13 +80,61 @@ static void rescan(uintptr_t game, const Cfg& c, const Pos16& pivot) {
         }
 }
 
+// The active camera mode (PlayerCameraTPSMode, ...AimMode, ...): camera manager -> scene part -> component -> script -> mode.
+// Two of the offsets on that path move with game updates (3462..3999: +0x210 / +0x340, 2.07.03: +0x200 / +0x370), so the
+// path is checked by what it leads to: a mode whose rotation (quaternion +0x40) is exactly the one its yaw (+0x1E4) and
+// pitch (+0x1E8) give. When no known pair passes, the neighbourhood is searched (at most once a second) and remembered.
+static bool cam_mode_valid(uintptr_t game, uintptr_t mode, float* yawOut, float* pitchOut) {
+    uintptr_t vt = 0; float yp[2]{}, qt[4]{};
+    if (!mode || !read_as(mode, vt) || vt < game || vt > game + 0x20000000ull) return false;
+    if (!safe_read(mode + M_Yaw, yp, 8) || !safe_read(mode + 0x40, qt, 16)) return false;
+    if (!std::isfinite(yp[0]) || !std::isfinite(yp[1]) || std::fabs(yp[0]) > 3.2f || std::fabs(yp[1]) > 1.6f) return false;
+    const double l = (double)qt[0] * qt[0] + (double)qt[1] * qt[1] + (double)qt[2] * qt[2] + (double)qt[3] * qt[3];
+    if (!(l > 0.98 && l < 1.02)) return false;
+    const double fx = 2.0 * (qt[0] * qt[2] + qt[3] * qt[1]), fy = 2.0 * (qt[1] * qt[2] - qt[3] * qt[0]), fz = 1.0 - 2.0 * (qt[0] * qt[0] + qt[1] * qt[1]);
+    const double ex = sin(yp[0]) * cos(yp[1]), ey = -sin(yp[1]), ez = cos(yp[0]) * cos(yp[1]);
+    if (std::fabs(fx - ex) > 0.02 || std::fabs(fy - ey) > 0.02 || std::fabs(fz - ez) > 0.02) return false;
+    if (yawOut) *yawOut = yp[0]; if (pitchOut) *pitchOut = yp[1];
+    return true;
+}
+static uintptr_t cam_walk(uintptr_t root, uintptr_t o1, uintptr_t o2) {
+    uintptr_t compH = 0, comp = 0, script = 0, modeH = 0, mode = 0;
+    if (!read_as(root + o1, compH) || compH < 0x10000 || !read_as(compH, comp) || comp < 0x10000 || !read_as(comp + o2, script) || script < 0x10000 ||
+        !read_as(script + 0x1A0, modeH) || modeH < 0x10000 || !read_as(modeH, mode) || mode < 0x10000) return 0;
+    return mode;
+}
+bool cam_view(float* yaw, float* pitch, uintptr_t* modeOut) {
+    const uintptr_t game = game_base(); if (!game || !kRva_CamGlobal) return false;
+    uintptr_t q = 0, cm = 0, sceneP = 0;
+    if (!read_as(game + kRva_CamGlobal, q) || !q || !read_as(q, cm) || !cm || !read_as(cm + 0x40, sceneP) || sceneP < 0x10000) return false;
+    const uintptr_t root = sceneP - 0x28;
+    static std::atomic<uint32_t> s_pair{0};   // learned (o1 << 16) | o2
+    static const uint32_t kKnown[] = { (0x200u << 16) | 0x370u, (0x210u << 16) | 0x340u };
+    auto try_pair = [&](uint32_t pr) -> bool {
+        const uintptr_t mode = cam_walk(root, pr >> 16, pr & 0xFFFF);
+        if (!mode || !cam_mode_valid(game, mode, yaw, pitch)) return false;
+        if (modeOut) *modeOut = mode;
+        return true;
+    };
+    if (const uint32_t pr = s_pair.load(std::memory_order_relaxed)) { if (try_pair(pr)) return true; }
+    for (uint32_t pr : kKnown) if (try_pair(pr)) { s_pair.store(pr, std::memory_order_relaxed); return true; }
+    static std::atomic<ULONGLONG> s_lastSearch{0};
+    const ULONGLONG now = GetTickCount64();
+    if (now - s_lastSearch.load(std::memory_order_relaxed) < 1000) return false;
+    s_lastSearch.store(now, std::memory_order_relaxed);
+    for (uint32_t o1 = 0x1C0; o1 <= 0x260; o1 += 8)
+        for (uint32_t o2 = 0x300; o2 <= 0x3C0; o2 += 8) {
+            const uint32_t pr = (o1 << 16) | o2;
+            if (try_pair(pr)) { s_pair.store(pr, std::memory_order_relaxed); log("[cam] camera mode path learned: +0x%X / +0x%X", o1, o2); return true; }
+        }
+    return false;
+}
+
 void snap_aim_tick() {
     if (!g_on.load(std::memory_order_relaxed)) return;
     const uintptr_t game = game_base(); if (!game) return;
-    uintptr_t q = 0, cm = 0, sceneP = 0, compH = 0, comp = 0, script = 0, modeH = 0, mode = 0, vt = 0;
-    if (!kRva_CamGlobal || !read_as(game + kRva_CamGlobal, q) || !q || !read_as(q, cm) || !cm || !read_as(cm + 0x40, sceneP) || !sceneP) return;
-    if (!read_as(sceneP - 0x28 + 0x210, compH) || !compH || !read_as(compH, comp) || !comp || !read_as(comp + 0x340, script) || !script ||
-        !read_as(script + 0x1A0, modeH) || !modeH || !read_as(modeH, mode) || !mode || !read_as(mode, vt) || vt != game + kRva_VT_AimMode) return;
+    uintptr_t mode = 0, vt = 0;
+    if (!cam_view(nullptr, nullptr, &mode) || !read_as(mode, vt) || vt != game + kRva_VT_AimMode) return;
     if (overlay_visible()) return;
     ++g_frames_aiming;
 

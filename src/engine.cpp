@@ -39,6 +39,7 @@ std::atomic<float> g_glideSpeed{2.0f}, g_glideLift{0.0f};
 std::atomic<bool> g_flightClassic{false};    // 2026-11-27: off = true / free flight open the game's own glide (cloak wings); on = the old floating pose
 std::atomic<float> g_flightSmooth{1.0f};
 extern std::atomic<bool> g_flightNoLean;   // flight_pose.cpp
+int flight_trace(char* out, int cap, int on);
 void flight_pose_init(); void flight_pose_off(); json flight_pose_call(const json& a);     // momentum: 0 = instant (old feel), 1 = normal, 2 = heavy
 std::atomic<bool> g_mountSpeedOn{false};                   // separate horse / mount speed (teleport.cpp hkLocoStep)
 std::atomic<float> g_mountSpeedMult{2.0f};

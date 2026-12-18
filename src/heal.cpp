@@ -24,7 +24,7 @@
 namespace wb {
 
 static std::recursive_mutex g_hm;
-static constexpr int kHealEngineRev = 3;  // bump when the heal rules change: a cached result from an older engine is re-checked (2 = TLS slot rule, 3 = field remap, 11-26)
+static constexpr int kHealEngineRev = 4;  // bump when the heal rules change: a cached result from an older engine is re-checked (2 = TLS slot rule, 3 = field remap, 11-26)
 static json g_res;                       // heal result for this build (fresh or cached); null = not run
 static std::string g_state = "not run";  // human summary
 static bool g_needed = false, g_ran = false, g_fromCache = false;

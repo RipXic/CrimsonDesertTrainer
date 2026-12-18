@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.28 beta - 2026-12-17
+Game version 2.07.03 (build 1.0.0.4090).
+
+### Fixed
+- Flight stopped and left you floating with no steering when it was turned on low above the ground (before the glide
+  opened). Flight now steers by the camera and no longer depends on the game's own movement, so it keeps flying at any height.
+- True flight right after a jump (F / LB + A) did not lift off: you sank back to the ground and then ran at flight speed
+  while dragging along it. It now lifts you into the air first, and flight ends the moment the game has you on the ground.
+- Diving at a low Flight speed dropped you out of flight as soon as the dive key went down.
+- Flying into a slope or a roof ends the flight and you walk normally (no more sliding along the ground at flight speed).
+
+### Changed
+- Flight speed is one steady scale now: 1 is slow and exact, 8 (default) is fast, 40 is the top speed. Shift still flies faster.
+- You fly where the camera looks (W forward, S back, A / D sideways), also while hovering.
+- Self-repair after a game update compares with the current game build (2.07.03) instead of builds from September, checks
+  more of the trainer's addresses and no longer switches a feature off over a pattern the working build never used.
+
+Tested on 2.07.03: true flight and free flight - take-off after a jump, steering in every direction, hovering, climbing
+to 2,600 m, diving back to the ground and walking on, at Flight speed 1, 2, 3 and 8.
+Not tested: flight with a controller, bow snap aim (its camera reading was updated for 2.07.x).
+
 ## 1.0.27 beta - 2026-12-17
 Game version 2.07.03 (build 1.0.0.4090). Made and tested for the 2.07.03 game update. Still works on 2.07.01.
 

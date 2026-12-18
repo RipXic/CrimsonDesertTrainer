@@ -19,6 +19,7 @@ namespace wb { extern std::atomic<bool> g_autoParry, g_autoEvade, g_autoCounter,
   void just_record(uintptr_t mgr, uintptr_t ret, int guard, int result, bool player); void just_window_open(); }
 #include <intrin.h>
 #include <climits>
+namespace wb { bool cam_view(float* yaw, float* pitch, uintptr_t* mode); }   // snap_aim.cpp: the active camera mode
 namespace trinity::hooks { extern std::atomic<int> g_forceRY; }   // xinput_hook.cpp: glide pose stick
 namespace wb { void guard_tx_enter(); void guard_tx_leave(); }   // Crimson Bridge guard
 namespace wb { bool tx_active(); bool tx_in_flight(); void keep_items_tick(); void snap_aim_tick(); void trust_tick(); }   // Crimson Bridge 298648703 guard
@@ -1780,6 +1781,7 @@ namespace trinity::game
             static float s_lastFlightY = 0.0f;
             static int s_groundedFrames = 0;
             static int s_forceLandFrames = 0;
+            static bool s_airKnownNow = false;   // the game's own air / ground state is usable (set below)
             bool flyingNow = false;
 
             // Crimson Bridge true flight: F (or LB + A) while airborne -> hover flight on the free-flight engine
@@ -1790,7 +1792,7 @@ namespace trinity::game
             // never letting it land. Our own Space press is ignored by the stop-flying check below (s_glideKeyQuietUntil).
             static int s_glideStep = 0;                 // 0 not asked this flight, 1 key down sent, 2 done
             static ULONGLONG s_glideAt = 0, s_glideKeyQuietUntil = 0, s_flyAirSince = 0, s_jumpUpAt = 0; static float s_flyStartY = 0.0f, s_groundRef = 0.0f, s_glideTryY = 0.0f; static bool s_flyFromAir = false;
-            static bool s_tf = false, s_tfKey = false, s_tfCancel = false, s_tfHeld = true; static int s_airF = 0, s_tfTakeoff = 0; static ULONGLONG s_tfTakeoffEnd = 0;
+            static bool s_tf = false, s_tfKey = false, s_tfCancel = false, s_tfHeld = true; static int s_airF = 0, s_tfTakeoff = 0; static ULONGLONG s_tfTakeoffEnd = 0; static float s_tfTakeoffY = 0.0f;
             {
                 // airborne = live height (read straight from the move owner) spans > 0.12 m within a 300 ms window,
                 // or the game's own vertical input velocity is non-zero. Hold F (~0.35 s) takes off from anywhere,
@@ -1812,15 +1814,32 @@ namespace trinity::game
                 // running) - not used any more. In the air = the game's glide is open, or the game's own vertical speed is
                 // clearly non-zero (jump / fall); standing, walking and running keep it at 0.
                 bool glideOpen_ = false;
+                // 2026-12-17 (2.07.03 live): the same component's byte +0x9C is the game's own air state - 0x20 while
+                // jumping, 0x80 while falling (also during our hover), 0 on the ground (standing, walking, running, landing).
+                // Used once it has been seen set in this session, so a build where it means something else changes nothing.
+                bool ccOk_ = false; uint8_t air9C_ = 0, glide9D_ = 0; static bool s_airSeen = false;
                 {
                     const uintptr_t own = Player::GetControlledOwner(); uintptr_t sub = 0, cc = 0; uint8_t g0 = 0, g1 = 0;
                     if (own >= kMinPointer && ReadPtr(own + 0x68, &sub) && sub >= kMinPointer && ReadPtr(sub + 0x40, &cc) && cc >= kMinPointer &&
-                        Read8(cc + 0x9D, &g0) && Read8(cc + 0x9F, &g1)) glideOpen_ = (g0 & 1) && (g1 & 0x80);
+                        Read8(cc + 0x9D, &g0) && Read8(cc + 0x9F, &g1)) { glideOpen_ = (g0 & 1) && (g1 & 0x80); glide9D_ = g0; ccOk_ = Read8(cc + 0x9C, &air9C_); }
                 }
+                // +0x9D bit 0 stays set while the glide closes (the dive key closes it: +0x9F is clear then, +0x9C still 0)
+                const bool gameAir_ = ccOk_ && ((air9C_ & 0xA0) != 0 || (glide9D_ & 1) != 0);
+                if (gameAir_ && std::fabs(y0 - s_wMin) > 0.02f) s_airSeen = true;
+                const bool airKnown_ = ccOk_ && s_airSeen;
+                s_airKnownNow = airKnown_;
                 static ULONGLONG s_vyMovingSince = 0;   // single-frame spikes (~-30) happen while standing: need 120 ms in a row
                 if (std::fabs(vy0) > 1.0f) { if (!s_vyMovingSince) s_vyMovingSince = now_; } else s_vyMovingSince = 0;
-                const bool airborne_ = glideOpen_ || (s_vyMovingSince && now_ - s_vyMovingSince >= 120);
+                // with the game's air state known, only that counts: its vertical speed is also non-zero running down a
+                // slope or stairs, and a flight started there raced along the ground at flight speed (RipXic 2026-12-17)
+                const bool airborne_ = glideOpen_ || (airKnown_ ? gameAir_ : (s_vyMovingSince && now_ - s_vyMovingSince >= 120));
                 static ULONGLONG s_tfStartedAt = 0;
+                // feet on the ground (the game's own state, 150 ms in a row) while flying = landed. Not during a take-off.
+                static ULONGLONG s_gndSince = 0, s_ascendAt = 0; static bool s_ascPrev = false;
+                if (s_flightAscended && !s_ascPrev) s_ascendAt = now_;
+                s_ascPrev = s_flightAscended;
+                if (airKnown_ && !gameAir_ && !glideOpen_) { if (!s_gndSince) s_gndSince = now_; } else s_gndSince = 0;
+                const bool gameGround_ = s_gndSince && now_ - s_gndSince >= 150;
                 // 16:00 live: during a jump the game moves him by animation - its vertical speed stays ~0. So from the ground
                 // the flight starts only for a REAL jump: Space / pad A pressed close to F / LB+A, and he rose >= 0.5 m.
                 static ULONGLONG s_jumpAt = 0; static bool s_jumpKeyWas = false; static float s_pendY = 0.0f, s_jumpY = 0.0f, s_jumpMaxY = 0.0f;
@@ -1848,14 +1867,17 @@ namespace trinity::game
                         if (s_tf && now_ - s_tfStartedAt < 500) { /* the same press (LB+A pressed twice / bounced) */ }
                         else if (s_tf) { LOG("[flight] off: F pressed"); s_tf = false; if (!st.freeFlight) s_flightAscended = false; s_tfHeld = true; }
                         else if (airborne_) { s_tfStartedAt = now_; ::wb::g_flightFromJump.store(false, std::memory_order_relaxed); LOG("[flight] ON in air (vy %.2f, y-range %.2f, y %.1f, pos %d)", vy0, s_lastRange, y0, (int)pv_); s_tf = true; s_flightAscended = true; s_groundedFrames = 0; s_lastFlightY = y0; s_tfHeld = true;
-                            if (vy0 > 0.5f) { s_tfTakeoff = 1; s_tfTakeoffEnd = now_ + 800; } }   // still rising from a jump: lift clear of the ground first
+                            // still rising from a jump, or anywhere in the game's jump state (2026-12-17: a jump is ~0.6 m high and
+                            // the game's vertical speed reads 0 in it - F there started a hover at knee height that sank back onto
+                            // the ground): lift clear of the ground first
+                            if (vy0 > 0.5f || (ccOk_ && (air9C_ & 0x20))) { s_tfTakeoff = 1; s_tfTakeoffEnd = now_ + 800; s_tfTakeoffY = y0; ::wb::g_flightFromJump.store(true, std::memory_order_relaxed); } }
                         else { s_tfPendingAt = now_; s_pendY = y0; s_tfHeld = true; }   // on the ground: only together with a real jump
                     }
                     // LB+A on a pad: A is also the jump - start once that jump has him in the air (0.7 s window)
                     const bool jumped_ = s_jumpAt && (s_jumpAt > s_tfPendingAt ? s_jumpAt - s_tfPendingAt : s_tfPendingAt - s_jumpAt) <= 600 && s_jumpMaxY - s_jumpY >= 0.1f;   // left the ground (>= 0.1 m) after the jump press
                     if (!s_tf && s_tfPendingAt && now_ - s_tfPendingAt <= 900 && (airborne_ || jumped_)) {
                         LOG("[flight] ON after the jump (y %.1f)", y0); s_tfPendingAt = 0; s_tfStartedAt = now_; ::wb::g_flightFromJump.store(true, std::memory_order_relaxed);
-                        s_tfTakeoff = 1; s_tfTakeoffEnd = now_ + 800;   // lift ~6 m off the jump before hovering (a hover at jump height sits on the ground)
+                        s_tfTakeoff = 1; s_tfTakeoffEnd = now_ + 800; s_tfTakeoffY = y0;   // lift ~6 m off the jump before hovering (a hover at jump height sits on the ground)
                         s_tf = true; s_flightAscended = true; s_groundedFrames = 0; s_lastFlightY = y0; s_tfHeld = true;
                     }
                     if (s_tfPendingAt && now_ - s_tfPendingAt > 900) {
@@ -1875,8 +1897,15 @@ namespace trinity::game
                     static float s_gMin = 0.0f, s_gMax = 0.0f; static ULONGLONG s_gStart = 0; static bool s_gStill = false;
                     if (now_ - s_gStart >= 1000) { s_gStill = (s_gMax - s_gMin) < 0.04f; s_gStart = now_; s_gMin = s_gMax = y0; }
                     else { s_gMin = std::min(s_gMin, y0); s_gMax = std::max(s_gMax, y0); }
-                    const bool onGround_ = !glideOpen_ && s_gStill && now_ - s_tfStartedAt >= 1000;
-                    if (s_tf && onGround_ && !climbKey_) {
+                    const bool onGround_ = airKnown_ ? gameGround_ : (!glideOpen_ && s_gStill && now_ - s_tfStartedAt >= 1000);
+                    const bool climbE_ = s_tf && (GetAsyncKeyState('E') & 0x8000) != 0;
+                    if (airKnown_) {   // true flight and free flight alike: touching the ground ends the flight, walking is normal again
+                        if ((s_tf || s_flightAscended) && gameGround_ && !climbKey_ && !climbE_ && s_tfTakeoff == 0 && now_ - s_ascendAt >= 400 && now_ - s_tfStartedAt >= 400) {
+                            LOG("[flight] landed (the game has him on the ground, y %.1f)", y0);
+                            s_tf = false; s_flightAscended = false; s_groundedFrames = 0;
+                        }
+                        s_groundSince = 0;
+                    } else if (s_tf && onGround_ && !climbKey_) {
                         if (!s_groundSince) s_groundSince = now_;
                         if (now_ - s_groundSince >= 300) { LOG("[flight] off: on the ground"); s_tf = false; s_flightAscended = false; s_groundSince = 0; }
                     } else s_groundSince = 0;
@@ -1889,7 +1918,12 @@ namespace trinity::game
             if (st.freeFlight || s_tf)
             {
                 FlyInputState in = PollFlyInputs(st, s_tf);   // classic Free Flight climbs with its own keys (Caps Lock / Ctrl)
-                if (s_tfTakeoff > 0) { if (GetTickCount64() >= s_tfTakeoffEnd) s_tfTakeoff = 0; else if (!st.menuOpen && !st.textCapture) { in.up = true; in.down = false; } }
+                if (s_tfTakeoff > 0) {   // 0.8 s, and at a low Flight speed until he is 4 m up (1.6 s at most)
+                    const ULONGLONG tn_ = GetTickCount64(); float pt_[3];
+                    const bool high_ = !ReadVec3(moveOwner + kOff_MoveOwner_Position, pt_) || pt_[1] - s_tfTakeoffY >= 4.0f;
+                    if (tn_ >= s_tfTakeoffEnd + 800 || (tn_ >= s_tfTakeoffEnd && high_)) s_tfTakeoff = 0;
+                    else if (!st.menuOpen && !st.textCapture) { in.up = true; in.down = false; }
+                }
                 const bool hasHoriz = (std::abs(in.moveX) > 0.05f || std::abs(in.moveZ) > 0.05f);
 
                 if (in.up)
@@ -1898,7 +1932,10 @@ namespace trinity::game
                     s_groundedFrames = 0;
                 }
 
-                if (s_flightAscended && in.down)
+                // "diving but the height does not change = on the ground": only without the game's own ground state. With
+                // momentum a dive starts slowly - under 5 cm a frame at a low Flight speed or a high frame rate - so this
+                // ended the flight the moment the dive key went down and dropped him (2026-12-17, speed 1 at 120 fps).
+                if (s_flightAscended && in.down && !s_airKnownNow)
                 {
                     const float curY = g_posY.load(std::memory_order_relaxed);
                     if (std::abs(curY - s_lastFlightY) < 0.05f)
@@ -1954,7 +1991,7 @@ namespace trinity::game
                         // the glide closed (terrain touch, landing on a ledge...): ask again after 0.5 s, at most every 2.5 s
                         if (s_glideStep == 2 && gOpen == 0) {
                             if (!s_glideClosedSince) s_glideClosedSince = nowF;
-                            if (nowF - s_glideClosedSince >= 500 && nowF - s_glideLastTry >= 2500 && yNow_ - s_groundRef >= 10.0f) { s_glideStep = 0; LOG("[flight] glide closed - opening it again"); }
+                            if (nowF - s_glideClosedSince >= 500 && nowF - s_glideLastTry >= 2500 && yNow_ - s_groundRef >= 10.0f && !in.down) { s_glideStep = 0; LOG("[flight] glide closed - opening it again"); }
                         } else s_glideClosedSince = 0;
                         // not while the take-off still pushes him up (the game opens the glide only while falling), and >= 6 m above the ground
                         if (s_glideStep == 0 && s_tfTakeoff == 0 && nowF - s_flyAirSince >= 450 && (s_flyFromAir || yNow_ - s_groundRef >= 10.0f) && GetForegroundWindow()) {
@@ -1989,14 +2026,32 @@ namespace trinity::game
                         {
                             const float horizMult = (st.flightSpeed >= 1.0f) ? (st.flightSpeed * 0.75f + 1.0f) : 1.0f;
                             const float speedMult = (st.superRun && st.superRunMult > 1.0f) ? st.superRunMult : 1.0f;
-                            tx = v[0] * horizMult * speedMult * (boost ? 1.6f : 1.0f);
-                            tz = v[2] * horizMult * speedMult * (boost ? 1.6f : 1.0f);
                             constexpr float kMaxSafeFlightSpeed = 35.0f;
-                            const float m = std::sqrt(tx * tx + tz * tz);
-                            if (m > kMaxSafeFlightSpeed) { tx *= kMaxSafeFlightSpeed / m; tz *= kMaxSafeFlightSpeed / m; }
+                            // 2026-12-17: steer by the camera and the keys / stick themselves. The game's own movement speed
+                            // (used before) fades to zero within ~2 s while he is in its falling state - low after a
+                            // take-off, before the glide opens - and the flight stalled there: hovering, no steering.
+                            float camYaw = 0.0f;
+                            if (::wb::cam_view(&camYaw, nullptr, nullptr)) {
+                                const float sy = std::sin(camYaw), cy = std::cos(camYaw);
+                                float dx = sy * in.moveZ + cy * in.moveX, dz = cy * in.moveZ - sy * in.moveX;   // forward (sy, cy), right (cy, -sy)
+                                const float dl = std::sqrt(dx * dx + dz * dz);
+                                if (dl > 1.0f) { dx /= dl; dz /= dl; }
+                                // Flight speed 1 = slow (5), 8 (default) = 30, as fast as the old flight was in the glide,
+                                // 40 = the cap (35). Before, everything from ~3.5 up already ran into the cap. (The game moves
+                                // him twice this distance per second: 30 here is ~60 m/s.)
+                                const float fsp = std::clamp(st.flightSpeed, 1.0f, 40.0f);
+                                const float base = fsp <= 8.0f ? 5.0f + (fsp - 1.0f) * (25.0f / 7.0f) : 30.0f + (fsp - 8.0f) * (5.0f / 32.0f);
+                                const float spd = std::min(kMaxSafeFlightSpeed, base * speedMult * (boost ? 1.6f : 1.0f));
+                                tx = dx * spd; tz = dz * spd;
+                            } else {   // no camera (unknown game version): the old way
+                                tx = v[0] * horizMult * speedMult * (boost ? 1.6f : 1.0f);
+                                tz = v[2] * horizMult * speedMult * (boost ? 1.6f : 1.0f);
+                                const float m = std::sqrt(tx * tx + tz * tz);
+                                if (m > kMaxSafeFlightSpeed) { tx *= kMaxSafeFlightSpeed / m; tz *= kMaxSafeFlightSpeed / m; }
+                            }
                         }
                         // speeding up is quicker than slowing down: you coast a little after letting go
-                        const float rH = hasHoriz ? 2.6f : 1.1f, rV = s_glideStep == 1 ? 12.0f : (in.up || in.down) ? 3.5f : 1.6f;
+                        const float rH = hasHoriz ? 2.6f : 1.1f, rV = s_glideStep == 1 ? 12.0f : (in.up || in.down) ? 3.5f : 2.6f;
                         s_fv[0] = follow(s_fv[0], tx, rH);
                         s_fv[2] = follow(s_fv[2], tz, rH);
                         s_fv[1] = follow(s_fv[1], ty, rV);
@@ -2991,3 +3046,4 @@ namespace trinity::game
         return CbNexusTravelRow(scene, node, na + st_ * static_cast<uintptr_t>(node), worldPos, quat, info20);
     }
 }
+
