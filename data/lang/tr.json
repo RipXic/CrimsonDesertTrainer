@@ -44,7 +44,7 @@
  "Super run only while running": "Süper koşu yalnızca koşarken",
  "Walking stays normal speed (no sliding into people); running and sprinting get the boost.": "Yürüme normal hızda kalır (insanlara kaymadan); koşu ve depar güçlenir.",
  "Sprint cutoff (speed)": "Depar eşiği (hız)",
- "Speeds above this get the boost. 3 = running and sprinting boosted, walking normal. 8 = only full sprint.": "Bunun üzerindeki hızlar güçlendirilir. 3 = koşma ve depar güçlendirilir, yürüme normal. 8 = yalnızca tam depar.",
+ "Speeds above this get the boost. 2.4 = running and sprinting boosted, walking normal. 6 = only full sprint.": "Bunun üzerindeki hızlar güçlendirilir. 2.4 = koşma ve depar güçlendirilir, yürüme normal. 6 = yalnızca tam depar.",
  "Horse / mount speed": "At / binek hızı",
  "Only your own horse / mount gets this boost (ridden or following). Super run never affects it.": "Bu güçlendirmeyi yalnızca kendi atın / bineğin alır (binilmiş veya takip eden). Süper koşu onu asla etkilemez.",
  "Mount speed": "Binek hızı",

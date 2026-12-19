@@ -40,11 +40,12 @@ std::atomic<bool> g_flightClassic{false};    // 2026-11-27: off = true / free fl
 std::atomic<float> g_flightSmooth{1.0f};
 extern std::atomic<bool> g_flightNoLean;   // flight_pose.cpp
 int flight_trace(char* out, int cap, int on);
+std::string support_report_make();   // public_info.cpp
 void flight_pose_init(); void flight_pose_off(); json flight_pose_call(const json& a);     // momentum: 0 = instant (old feel), 1 = normal, 2 = heavy
 std::atomic<bool> g_mountSpeedOn{false};                   // separate horse / mount speed (teleport.cpp hkLocoStep)
 std::atomic<float> g_mountSpeedMult{2.0f};
 std::atomic<bool> g_runSprintOnly{true};                  // super run only while sprinting (teleport.cpp hkLocoStep)
-std::atomic<float> g_runSprintMin{3.0f}   // 2.06 (11/27): jog ~5, sprint ~10 m/s (11/01 build: walk ~2.4, jog ~11-14, sprint ~18-19)
+std::atomic<float> g_runSprintMin{2.4f}   // 2.06 (11/27): jog ~5, sprint ~10 m/s (11/01 build: walk ~2.4, jog ~11-14, sprint ~18-19)
                                        , g_lastRunSpeed{0.0f};
 std::atomic<bool> g_trueFlight{false}, g_trueFlightActive{false};
 std::atomic<int> g_counterVk{VK_LBUTTON};

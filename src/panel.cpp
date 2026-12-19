@@ -380,7 +380,7 @@ json panel_reload() {
                 else if (saved.contains(it.id)) {
                     auto& sv = saved[it.id];
                     it.on = sv.value("on", false); it.lock = sv.value("lock", false); it.val = sv.value("val", it.val);
-                    if (it.id == "run_sprint_min" && it.val == 6.0) it.val = 3.0;   // 1.0.1: the old default boosted only sprinting on game 2.06 (jog ~5 m/s)
+                    if (it.id == "run_sprint_min" && (it.val == 6.0 || it.val == 3.0)) it.val = 2.4;   // 1.0.1: 6 boosted only sprinting on 2.06. 1.0.30: on 2.07.03 a run asks for 2.6-3.0 m/s (walk 2.15, sprint 7-11), so 3 left running without the boost
                     strcpy_s(it.text, sv.value("text", std::string()).c_str());
                     // 1.0.13: a changed value of a trainer setting (kind state, e.g. a speed) is restored too, not only a
                     // locked one - before, the panel showed the game's default after a restart and saved it over yours

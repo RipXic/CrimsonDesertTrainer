@@ -44,7 +44,7 @@
  "Super run only while running": "Super bieg tylko podczas biegu",
  "Walking stays normal speed (no sliding into people); running and sprinting get the boost.": "Chód zostaje normalny (bez wpadania w ludzi); bieg i sprint są przyspieszone.",
  "Sprint cutoff (speed)": "Próg sprintu (prędkość)",
- "Speeds above this get the boost. 3 = running and sprinting boosted, walking normal. 8 = only full sprint.": "Prędkości powyżej tej wartości dostają przyspieszenie. 3 = bieg i sprint przyspieszone, chód normalny. 8 = tylko pełny sprint.",
+ "Speeds above this get the boost. 2.4 = running and sprinting boosted, walking normal. 6 = only full sprint.": "Prędkości powyżej tej wartości dostają przyspieszenie. 2.4 = bieg i sprint przyspieszone, chód normalny. 6 = tylko pełny sprint.",
  "Horse / mount speed": "Prędkość konia / wierzchowca",
  "Only your own horse / mount gets this boost (ridden or following). Super run never affects it.": "Przyspieszenie dostaje tylko twój koń / wierzchowiec (dosiadany lub idący za tobą). Super bieg nigdy na niego nie wpływa.",
  "Mount speed": "Prędkość wierzchowca",

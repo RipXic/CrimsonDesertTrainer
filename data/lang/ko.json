@@ -44,7 +44,7 @@
  "Super run only while running": "달릴 때만 슈퍼 달리기",
  "Walking stays normal speed (no sliding into people); running and sprinting get the boost.": "걷기는 기본 속도 유지(사람에게 미끄러져 부딪히지 않음); 달리기와 질주만 가속됩니다.",
  "Sprint cutoff (speed)": "질주 기준 (속도)",
- "Speeds above this get the boost. 3 = running and sprinting boosted, walking normal. 8 = only full sprint.": "이 속도를 넘으면 부스트됩니다. 3 = 달리기와 질주 부스트, 걷기는 보통. 8 = 전력 질주만.",
+ "Speeds above this get the boost. 2.4 = running and sprinting boosted, walking normal. 6 = only full sprint.": "이 속도를 넘으면 부스트됩니다. 2.4 = 달리기와 질주 부스트, 걷기는 보통. 6 = 전력 질주만.",
  "Horse / mount speed": "말 / 탈것 속도",
  "Only your own horse / mount gets this boost (ridden or following). Super run never affects it.": "내 말 / 탈것만 가속됩니다 (탑승 중이거나 따라올 때). 슈퍼 달리기는 영향을 주지 않습니다.",
  "Mount speed": "탈것 속도",

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.30 beta - 2026-12-18
+Game version 2.07.03 (build 1.0.0.4090).
+
+### Fixed
+- Movement speed did nothing while running; only sprinting and flying got faster. On game 2.07.03 a normal run asks
+  for a little under 3 m/s, and the "Sprint cutoff" default was 3, so running counted as walking. The default is now
+  2.4 (a saved 3 moves to 2.4) and the slider goes down to 1. Walking still stays at normal speed.
+- Movement speed: the "stop like normal" check from 1.0.29 now keeps its numbers per character copy, so a mod that
+  changes the speed of one copy can no longer hold the boost back.
+
+### Changed
+- Trainer report (Support page): lists the options and values that are set, and one "Run speed" line that says how
+  often the boost was applied and what held it back (walking, braking, riding, flight). Unfinished research features
+  are one short line now instead of a long "Not on this version yet" list; nothing is missing for players.
 ## 1.0.29 beta - 2026-12-17
 Game version 2.07.03 (build 1.0.0.4090).
 

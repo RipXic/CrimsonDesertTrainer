@@ -391,7 +391,7 @@ json heal_call(const std::string& fn, const json& a) {
     if (fn == "heal.status") {
         std::lock_guard<std::recursive_mutex> lk(g_hm);
         json feats = json::array();
-        if (g_res.is_object()) for (auto& f : g_res["features"]) feats.push_back({ {"feature", f["label"]}, {"state", feature_state(f)}, {"reasons", f["reasons"]} });
+        if (g_res.is_object()) for (auto& f : g_res["features"]) feats.push_back({ {"feature", f["label"]}, {"state", feature_state(f)}, {"reasons", f["reasons"]}, {"quiet", f.value("quiet", false)} });
         json df = json::object(); for (auto& kv : g_dataFail) df[kv.first] = kv.second;
         return ok({ {"game", game_version()}, {"build_id", game_build_id()}, {"auto_heal", heal_auto_enabled()}, {"needed", g_needed}, {"state", g_state},
                     {"pretend_unknown", heal_pretend_unknown()}, {"from_cache", g_fromCache}, {"itemdef_shift", g_res.is_object() ? g_res["itemdef_shift"] : json(nullptr)},

@@ -43,7 +43,7 @@
  "Super run only while running": "",
  "Walking stays normal speed (no sliding into people); running and sprinting get the boost.": "",
  "Sprint cutoff (speed)": "",
- "Speeds above this get the boost. 3 = running and sprinting boosted, walking normal. 8 = only full sprint.": "",
+ "Speeds above this get the boost. 2.4 = running and sprinting boosted, walking normal. 6 = only full sprint.": "",
  "Horse / mount speed": "",
  "Only your own horse / mount gets this boost (ridden or following). Super run never affects it.": "",
  "Mount speed": "",

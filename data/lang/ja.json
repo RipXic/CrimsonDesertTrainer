@@ -44,7 +44,7 @@
  "Super run only while running": "走っている時のみスーパーダッシュ",
  "Walking stays normal speed (no sliding into people); running and sprinting get the boost.": "歩きは通常速度のまま（人に滑り込みません）。走りとダッシュが加速されます。",
  "Sprint cutoff (speed)": "ダッシュ判定（速度）",
- "Speeds above this get the boost. 3 = running and sprinting boosted, walking normal. 8 = only full sprint.": "この速度を超えるとブーストされます。3 = 走りとダッシュがブースト、歩きは通常。8 = 全力ダッシュのみ。",
+ "Speeds above this get the boost. 2.4 = running and sprinting boosted, walking normal. 6 = only full sprint.": "この速度を超えるとブーストされます。2.4 = 走りとダッシュがブースト、歩きは通常。6 = 全力ダッシュのみ。",
  "Horse / mount speed": "馬 / 騎乗速度",
  "Only your own horse / mount gets this boost (ridden or following). Super run never affects it.": "自分の馬 / 騎乗動物のみ加速されます（騎乗中または追従中）。スーパーダッシュの影響は受けません。",
  "Mount speed": "騎乗速度",

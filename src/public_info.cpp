@@ -10,6 +10,8 @@
 #pragma comment(lib, "advapi32.lib")   // GetUserNameA
 
 namespace wb {
+json engine_state_cmd(const json& a);   // engine.cpp
+std::string speed_report_line();        // speed.cpp
 
 // ------------------------------------------------------------------ trainer report (Support)
 // One text file a player can send: versions, which features work on this game version, the loaded mods list and this
@@ -163,11 +165,28 @@ static void make_report() {
     json st = heal_call("heal.status", json::object()).value("data", json::object());
     r += "\r\nFeatures on this game version:\r\n";
     if (!st.value("needed", false)) r += "  every feature available (game version verified)\r\n";
+    std::string research;   // unfinished features that are not in the panel: one short line, so nobody reads them as broken
     for (auto& f : st.value("features", json::array())) {
+        if (f.value("quiet", false) && f.value("state", std::string()).rfind("Healed", 0) != 0 && f.value("state", std::string()).rfind("Fixed", 0) != 0) {
+            research += (research.empty() ? "" : "; ") + f.value("feature", std::string());
+            continue;
+        }
         r += "  " + f.value("state", std::string()) + " - " + f.value("feature", std::string()) + "\r\n";
         if (f.value("state", std::string()) == "Not on this version yet" && f.contains("reasons") && f["reasons"].is_array())
             for (auto& why : f["reasons"]) if (why.is_string()) r += "      why: " + why.get<std::string>() + "\r\n";
     }
+    if (!research.empty()) r += "  (research, not in the trainer yet - nothing is missing for players: " + research + ")\r\n";
+    try {   // 1.0.30: which options are on, and what the run speed boost did - a report could not answer "is it on?" before
+        json es = engine_state_cmd(json::object()).value("data", json::object());
+        std::string on; int n = 0;
+        for (auto it = es.begin(); it != es.end(); ++it) {
+            const double v = it.value().is_number() ? it.value().get<double>() : 0.0;
+            if (v == 0.0) continue;
+            char b[96]; sprintf_s(b, "%s%s=%g", (n++ % 6) ? ", " : "\r\n  ", it.key().c_str(), v); on += b;
+        }
+        r += "\r\nOptions and values that are not zero:" + (on.empty() ? std::string(" none") : on) + "\r\n";
+        r += "Run speed: " + speed_report_line() + "\r\n";
+    } catch (...) {}
     {   // 1.0.7: another mod already changed code the trainer needs
         const std::string fp = foreign_patches();
         r += "\r\nGame code changed by other mods:\r\n" + (fp.empty() ? std::string("  none found\r\n") : fp);
@@ -197,6 +216,7 @@ static void make_report() {
     g_reportMsg = std::string("Saved as CrimsonTrainer\\logs\\reports\\") + nm + (clip ? " and copied to the clipboard." : ".");
     log("[report] %s", nm);
 }
+std::string support_report_make() { make_report(); return g_reportMsg; }   // dev tests: the same report as the button
 
 std::string panel_key_name();       // panel.cpp
 void draw_public_info() {

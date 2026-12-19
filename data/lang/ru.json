@@ -44,7 +44,7 @@
  "Super run only while running": "Супербег только при беге",
  "Walking stays normal speed (no sliding into people); running and sprinting get the boost.": "Ходьба остаётся обычной (без скольжения в людей); бег и спринт ускоряются.",
  "Sprint cutoff (speed)": "Порог спринта (скорость)",
- "Speeds above this get the boost. 3 = running and sprinting boosted, walking normal. 8 = only full sprint.": "Скорости выше этой получают ускорение. 3 = бег и спринт ускорены, ходьба обычная. 8 = только полный спринт.",
+ "Speeds above this get the boost. 2.4 = running and sprinting boosted, walking normal. 6 = only full sprint.": "Скорости выше этой получают ускорение. 2.4 = бег и спринт ускорены, ходьба обычная. 6 = только полный спринт.",
  "Horse / mount speed": "Скорость лошади / маунта",
  "Only your own horse / mount gets this boost (ridden or following). Super run never affects it.": "Ускоряется только ваша лошадь / маунт (верхом или следующий за вами). Супербег на него не влияет.",
  "Mount speed": "Скорость маунта",

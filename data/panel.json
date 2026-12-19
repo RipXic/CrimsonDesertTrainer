@@ -232,10 +232,10 @@
               "id": "run_sprint_min",
               "label": "Sprint cutoff (speed)",
               "type": "float",
-              "min": 3,
+              "min": 1,
               "max": 25,
-              "default": 3,
-              "desc": "Speeds above this get the boost. 3 = running and sprinting boosted, walking normal. 8 = only full sprint.",
+              "default": 2.4,
+              "desc": "Speeds above this get the boost. 2.4 = running and sprinting boosted, walking normal. 6 = only full sprint.",
               "action": {
                 "kind": "state",
                 "field": "runSprintMin"

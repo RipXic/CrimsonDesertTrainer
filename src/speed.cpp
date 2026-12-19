@@ -121,7 +121,7 @@ std::atomic<uint32_t> g_ctlKey{0};
 std::atomic<uintptr_t> g_ctlProxy{0};
 
 // ---- counters + diagnostic window
-std::atomic<unsigned long long> g_calls{0}, g_nRun{0}, g_nMount{0}, g_nRider{0}, g_nSprintSkip{0}, g_nRideBlock{0};
+std::atomic<unsigned long long> g_calls{0}, g_nRun{0}, g_nMount{0}, g_nRider{0}, g_nSprintSkip{0}, g_nRideBlock{0}, g_nBrakeSkip{0}, g_nFlightBlock{0};
 struct Row { uintptr_t proxy; uint32_t key; uint8_t kind, act; uint32_t n, nScaled; float mult, hs; };
 constexpr int kRows = 24;
 Row g_win[kRows]; int g_winN = 0; uint32_t g_winOther = 0, g_winOtherProxies = 0;
@@ -255,14 +255,22 @@ void speed_loco(uintptr_t comp, float* pDt, void* orig, uintptr_t ctlProxy, bool
                 // stop - x2 run = twice the distance after the key is released. No boost while the game brakes: its stop state
                 // (character control +0x9D bit 0x40, set from key release until he stands), or the speed it asks for is
                 // falling (under 80 % of the peak of the last 250 ms; covers builds where that bit is somewhere else).
-                static float s_peak = 0.0f; static ULONGLONG s_peakAt = 0;
-                if (hs >= s_peak || now - s_peakAt > 250) { s_peak = hs; s_peakAt = now; }
-                bool braking = hs < s_peak * 0.8f;
+                // 2026-12-18 (MysticBacon, 1.0.29: "super run doesn't change the speed"): the peak is kept PER PROXY and per
+                // thread. The game steps more than one copy of the controlled character (client and server); with one shared
+                // peak, a copy that asks for less speed than the other (another mod scales one of them) looked like it was
+                // braking on every step and never got the boost.
+                struct Peak { uintptr_t proxy; float peak; ULONGLONG at; };
+                thread_local Peak t_peak[4] = {};
+                Peak* pk = nullptr;
+                for (auto& e : t_peak) if (e.proxy == proxy) { pk = &e; break; }
+                if (!pk) { pk = &t_peak[0]; for (auto& e : t_peak) if (e.at < pk->at) pk = &e; *pk = Peak{ proxy, hs, now }; }
+                if (hs >= pk->peak || now - pk->at > 250) { pk->peak = hs; pk->at = now; }
+                bool braking = hs < pk->peak * 0.8f;
                 { uint64_t a = 0, c = 0, v = 0; if (proxy == ctlProxy && raw64(ctlProxy + 0x68, a) && a && raw64(a + 0x40, c) && c && raw64(c + 0x98, v) && ((v >> 40) & 0x40)) braking = true; }
                 if (g_runSprintOnly.load(std::memory_order_relaxed) && hs < g_runSprintMin.load(std::memory_order_relaxed)) g_nSprintSkip.fetch_add(1, std::memory_order_relaxed);
-                else if (braking) g_nSprintSkip.fetch_add(1, std::memory_order_relaxed);
+                else if (braking) g_nBrakeSkip.fetch_add(1, std::memory_order_relaxed);
                 else { act = A_RUN; mult = superMult; }
-            } else if (kind == K_CTL) g_lastRunSpeed.store(hs, std::memory_order_relaxed);
+            } else if (kind == K_CTL) { g_lastRunSpeed.store(hs, std::memory_order_relaxed); if (superRun && superMult > 1.0f && runBlocked) g_nFlightBlock.fetch_add(1, std::memory_order_relaxed); }
         }
     }
     if (act == A_RUN) g_nRun.fetch_add(1, std::memory_order_relaxed);
@@ -272,6 +280,17 @@ void speed_loco(uintptr_t comp, float* pDt, void* orig, uintptr_t ctlProxy, bool
     record(proxy, key, kind, act, mult, hs, now, active);
     if (act != A_NONE) scaled_call(orig, comp, pDt, mult);
     else call_orig(orig, comp, pDt);
+}
+
+// One line for the support report: was the run speed boost applied, and if not, which rule held it back.
+std::string speed_report_line() {
+    char m[80] = "no mount seen";
+    if (g_mountSeenAt.load()) sprintf_s(m, "mount %.1f m away", std::sqrt(std::pow(g_mx.load() - g_cx.load(), 2.0f) + std::pow(g_mz.load() - g_cz.load(), 2.0f)));
+    char b[400];
+    sprintf_s(b, "steps boosted %llu; held back: walking %llu, braking %llu, riding %llu (%s, %s), flight on %llu; movement steps seen %llu; last speed asked %.2f, cutoff %.2f",
+              g_nRun.load(), g_nSprintSkip.load(), g_nBrakeSkip.load(), g_nRideBlock.load(), why_s(g_ridingWhy.load()), m, g_nFlightBlock.load(), g_calls.load(),
+              g_lastRunSpeed.load(), g_runSprintMin.load());
+    return b;
 }
 
 // ------------------------------------------------------------------ AI doorway
@@ -308,7 +327,7 @@ json speed_call(const std::string& fn, const json& a) {
         if (a.contains("ride_xz")) g_rideXZ.store(std::clamp(fnum(a["ride_xz"], 1.2f), 0.2f, 5.0f));
         if (a.contains("ride_y")) g_rideY.store(std::clamp(fnum(a["ride_y"], 3.0f), 0.5f, 10.0f));
         if (a.contains("mount_ridden_only")) g_mountRiddenOnly.store(fbool(a["mount_ridden_only"], false));
-        if (a.value("reset", false)) { g_calls = 0; g_nRun = 0; g_nMount = 0; g_nRider = 0; g_nSprintSkip = 0; g_nRideBlock = 0; }
+        if (a.value("reset", false)) { g_calls = 0; g_nRun = 0; g_nMount = 0; g_nRider = 0; g_nSprintSkip = 0; g_nRideBlock = 0; g_nBrakeSkip = 0; g_nFlightBlock = 0; }
         log("[speed] config: %s", a.dump().c_str());
     }
     if (fn != "speed.status" && fn != "speed.config") return fail("UNKNOWN", fn);
@@ -334,7 +353,8 @@ json speed_call(const std::string& fn, const json& a) {
                     {"dist_xz", std::sqrt(std::pow(g_mx.load() - g_cx.load(), 2.0f) + std::pow(g_mz.load() - g_cz.load(), 2.0f))},
                     {"dy", g_my.load() - g_cy.load()} };
     j["counters"] = { {"hook_calls", g_calls.load()}, {"super_run_steps", g_nRun.load()}, {"mount_steps", g_nMount.load()}, {"rider_steps", g_nRider.load()},
-                      {"walk_skipped", g_nSprintSkip.load()}, {"super_run_blocked_riding", g_nRideBlock.load()} };
+                      {"walk_skipped", g_nSprintSkip.load()}, {"super_run_blocked_riding", g_nRideBlock.load()},
+                      {"braking_skipped", g_nBrakeSkip.load()}, {"super_run_blocked_flight", g_nFlightBlock.load()} };
     json rows = json::array(); uint32_t other = 0; ULONGLONG at = 0;
     for (int spin = 0; spin < 2000 && g_lock.test_and_set(std::memory_order_acquire); ++spin) Sleep(0);
     for (int i = 0; i < g_lastN; ++i) {

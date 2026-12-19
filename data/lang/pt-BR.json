@@ -44,7 +44,7 @@
  "Super run only while running": "Supercorrida só ao correr",
  "Walking stays normal speed (no sliding into people); running and sprinting get the boost.": "Andar fica na velocidade normal (sem deslizar nas pessoas); correr e disparar recebem o bônus.",
  "Sprint cutoff (speed)": "Limite de disparada (velocidade)",
- "Speeds above this get the boost. 3 = running and sprinting boosted, walking normal. 8 = only full sprint.": "Velocidades acima disso recebem o impulso. 3 = corrida e sprint acelerados, caminhada normal. 8 = só sprint completo.",
+ "Speeds above this get the boost. 2.4 = running and sprinting boosted, walking normal. 6 = only full sprint.": "Velocidades acima disso recebem o impulso. 2.4 = corrida e sprint acelerados, caminhada normal. 6 = só sprint completo.",
  "Horse / mount speed": "Velocidade de cavalo / montaria",
  "Only your own horse / mount gets this boost (ridden or following). Super run never affects it.": "Só seu próprio cavalo / montaria recebe este bônus (montado ou seguindo). A supercorrida nunca o afeta.",
  "Mount speed": "Velocidade da montaria",

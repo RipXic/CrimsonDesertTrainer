@@ -44,7 +44,7 @@
  "Super run only while running": "仅奔跑时启用超级奔跑",
  "Walking stays normal speed (no sliding into people); running and sprinting get the boost.": "步行保持正常速度（不会滑进人群）；跑步和冲刺获得加速。",
  "Sprint cutoff (speed)": "冲刺阈值（速度）",
- "Speeds above this get the boost. 3 = running and sprinting boosted, walking normal. 8 = only full sprint.": "高于此速度时获得加速。3 = 跑步和冲刺加速，步行正常。8 = 仅全力冲刺。",
+ "Speeds above this get the boost. 2.4 = running and sprinting boosted, walking normal. 6 = only full sprint.": "高于此速度时获得加速。2.4 = 跑步和冲刺加速，步行正常。6 = 仅全力冲刺。",
  "Horse / mount speed": "马匹/坐骑速度",
  "Only your own horse / mount gets this boost (ridden or following). Super run never affects it.": "只有你自己的马/坐骑获得加速（骑乘或跟随时）。超级奔跑从不影响它。",
  "Mount speed": "坐骑速度",

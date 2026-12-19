@@ -2682,6 +2682,7 @@ namespace trinity::game
     unsigned long Teleport::MoveHookThread() { return g_moveHookTid.load(std::memory_order_relaxed); }
     unsigned long long Teleport::MoveHookLastMs() { return g_moveHookLastMs.load(std::memory_order_relaxed); }
 
+
     uintptr_t Teleport::GetMoveOwner()
     {
         return g_playerMoveOwner.load(std::memory_order_acquire);
