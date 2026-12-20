@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.31 beta - 2026-12-20
+Game version 2.07.03 (build 1.0.0.4090).
+
+### Fixed
+- Weather: the light flickered with Clear sky (most visible right after rain). On game 2.07 the game sets two of the
+  weather values itself every frame, and Clear sky kept writing them too, so they flipped back and forth several times
+  a second. The trainer leaves those two values to the game now; Clear sky still clears rain, clouds and fog.
+- Weather: going back to "Dynamic" after Overcast, Rain, Storm or Fog kept that preset's cloud height and cloud speed,
+  so clouds kept appearing and vanishing. Dynamic now resets them to the game's own values.
 ## 1.0.30 beta - 2026-12-18
 Game version 2.07.03 (build 1.0.0.4090).
 

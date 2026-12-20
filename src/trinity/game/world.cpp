@@ -390,6 +390,10 @@ namespace trinity::game
                 else if (off == CN::FOG_B) off = 0x1A8;
                 else if (off == CN::DUST_ADD) off = 0x1AC;
                 else if (off == CN::DUST_THRESH) return false;
+                // Game 2.07 (3999+): the game rewrites +0x1A4 / +0x1A8 itself every frame (not the storm threshold /
+                // fog any more), so writing them only made the value flip game / trainer several times a second -
+                // the light flicker players saw with Clear sky (Budy, IOP901, 2026-12-20). Leave them to the game.
+                if (core::GetGameVersion().revision >= 3999 && (off == 0x1A4 || off == 0x1A8)) return false;
             }
             return Write32(node + off, bits);
         }
@@ -1031,6 +1035,9 @@ namespace trinity::game
             st.rainIntensity   = 0.0f;
             st.dustIntensity   = 0.0f;
             st.cloudThick      = 1.0f;
+            st.cloudTop        = 1.0f;   // the other presets set these too; without the reset a storm's
+            st.cloudBase       = 1.0f;   // cloud height / speed stayed on after going back to Dynamic
+            st.cloudScrollSpeed= 1.0f;
             st.fogA            = 1.0f;
             st.fogB            = 1.0f;
             st.windMultiplier  = 1.0f;
