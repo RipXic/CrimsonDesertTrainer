@@ -4,7 +4,7 @@
 [![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-Crimson%20Desert%20Trainer-DA8E35)](https://www.nexusmods.com/crimsondesert/mods/4558)
 [![Latest release](https://img.shields.io/github/v/release/RipXic/CrimsonDesertTrainer?label=latest)](https://github.com/RipXic/CrimsonDesertTrainer/releases/latest)
 
-Source code of **Crimson Desert Trainer 1.0.31 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.07.03 /
+Source code of **Crimson Desert Trainer 1.0.32 beta**, an in-game trainer for *Crimson Desert* (Steam, game version 2.07.03 /
 build 1.0.0.4090). This is exactly the code of the release on Nexus Mods: `xinput1_4.dll` (the loader) and `native.dll`
 (the trainer).
 
@@ -23,7 +23,8 @@ Pick the **Mod Updates** role there to get a ping for every new version.
 
 | Version | Game version | Release | SHA-256 of the zip |
 |---|---|---|---|
-| **1.0.31 beta** (latest) | 2.07.03 (1.0.0.4090) | [v1.0.31](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.31) | `a8da9a6fa8b9d15a8f80d7e56362f92c51be11e5063cc57148356541839a204b` |
+| **1.0.32 beta** (latest) | 2.07.03 (1.0.0.4090) | [v1.0.32](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.32) | `6beb75e934bf527dddc689feead4a923f4f03aedfdfd19789c1d2908d681fdbb` |
+| 1.0.31 beta | 2.07.03 (1.0.0.4090) | [v1.0.31](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.31) | `a8da9a6fa8b9d15a8f80d7e56362f92c51be11e5063cc57148356541839a204b` |
 | 1.0.30 beta | 2.07.03 (1.0.0.4090) | [v1.0.30](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.30) | `3e28190dfc37e263340082fa8fd788e8150c39167af279569b9d3988670b8359` |
 | 1.0.29 beta | 2.07.03 (1.0.0.4090) | [v1.0.29](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.29) | `276fa0798468bfdd040c0b7e68f4fed8c1ac56a8aff83d46a4e5ade1b232ae27` |
 | 1.0.28 beta | 2.07.03 (1.0.0.4090) | [v1.0.28](https://github.com/RipXic/CrimsonDesertTrainer/releases/tag/v1.0.28) | `e20b1620d5b43fdcdbaf882f50fab97ae9c5b77c42ec18dd434ad31f2c32b0bd` |

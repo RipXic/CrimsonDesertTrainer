@@ -1,4 +1,4 @@
-Crimson Desert Trainer 1.0.31 beta - install
+Crimson Desert Trainer 1.0.32 beta - install
 ==========================================
 
 Single player only. Personal use. Made for the Steam version of Crimson Desert.

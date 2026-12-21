@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.32 beta - 2026-12-21
+Game version 2.07.03 (build 1.0.0.4090).
+
+### Added
+- Items > Add item: with "Pick several" on there are two new buttons. "Pick all shown" marks every item in the list
+  (a whole category, or a search result), so one press of the Add button adds them all. "Clear picks" unmarks them.
+  Quest and key items are left out, as before. New button names are English only for now.
 ## 1.0.31 beta - 2026-12-20
 Game version 2.07.03 (build 1.0.0.4090).
 

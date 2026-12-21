@@ -384,12 +384,19 @@ static void draw_spawner() {
     ui::stepper("##aq0", &g_add_qty, 1, 9999, S(120));
     ImGui::SameLine(); if (ui::ghost(g_add_list ? tr("Grid") : tr("List"))) g_add_list = !g_add_list;
     if (ImGui::Checkbox(tr("Pick several"), &g_add_multi)) g_add_marked.clear();
+    // whole category / search result in one press (Dragonking2390, Nexus 2026-12-20: "add all crafting materials")
+    bool pick_all = false;
+    if (g_add_multi) {
+        ImGui::SameLine(); if (ui::ghost(tr("Pick all shown"))) pick_all = true;
+        ImGui::SameLine(); if (ui::ghost(tr("Clear picks"))) g_add_marked.clear();
+    }
     ImGui::BeginChild("##catgrid", ImVec2(mid, 0));
     const float sz = S(78);
     int cols = std::max(1, (int)((ImGui::GetContentRegionAvail().x + S(7)) / (sz + S(7)))), col = 0, shown = 0;
     const int kMax = g_add_list ? 400 : 600;
     auto entry = [&](int c, int i, const Inventory::ItemInfo& it, const char* cname) {
         const bool prot = is_protected(it, cname);
+        if (pick_all && !prot) g_add_marked.insert(it.typeId);   // quest / key items stay one at a time
         const bool marked = g_add_multi && g_add_marked.count(it.typeId);
         const bool sel = (g_csel_cat == c && g_csel == i) || marked;
         char id[48]; sprintf_s(id, "c%d_%d", c, i);
