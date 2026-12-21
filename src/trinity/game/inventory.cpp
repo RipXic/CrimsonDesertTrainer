@@ -2123,6 +2123,47 @@ namespace trinity::game
         // applying its own deltas on top of what we leave here, and any
         // re-drift (topping up a mega-stack still books a ceil-sized delta)
         // is re-clamped by the next pass.
+        // Stacks an older trainer build created carry a junk refinement level (+0x0A, see AddInRealm). The game
+        // matches a stack by that level when it takes items, so such a stack counts in the UI but cannot be spent:
+        // "Insufficient camp funds", shop and bank refusals. A real level is 0..kRefine_Max; anything above is junk.
+        int RepairJunkRefineLevels(uintptr_t holder)
+        {
+            if (!HolderLooksValid(holder)) return 0;
+            if (g_commitActive.load(std::memory_order_acquire)) return 0;
+            uintptr_t buckets = 0;
+            uint32_t  bcount  = 0;
+            if (!ReadPtr(holder + kOff_InvHolder_Buckets, &buckets)) return 0;
+            if (!Read32(holder + kOff_InvHolder_Count, &bcount) || bcount == 0 || bcount > 4096) return 0;
+            int fixed = 0;
+            for (uint32_t b = 0; b < bcount; ++b)
+            {
+                uintptr_t bucket = 0;
+                if (!ReadPtr(buckets + static_cast<uintptr_t>(b) * 8, &bucket)) break;
+                if (bucket < kMinPointer) continue;
+                uintptr_t slots  = 0;
+                uint16_t  scount = 0;
+                if (!ReadPtr(bucket + kOff_InvBucket_Slots, &slots) || slots < kMinPointer) continue;
+                if (!Read16(bucket + kOff_InvBucket_Count, &scount) || scount > 4096) continue;
+                for (uint16_t i = 0; i < scount; ++i)
+                {
+                    const uintptr_t slot = slots + static_cast<uintptr_t>(i) * SlotStride();
+                    uint16_t tid = 0, lvl = 0;
+                    int64_t  qty = 0;
+                    if (!Read16(slot + kOff_InvSlot_TypeId, &tid)) break;
+                    if (tid == kInvSlot_EmptyType || tid == 0) continue;
+                    if (!Read64(slot + kOff_InvSlot_Quantity, &qty) || qty <= 0) continue;
+                    if (!Read16(slot + kOff_ItemVal_RefineLevel, &lvl) || lvl <= kRefine_Max) continue;
+                    if (g_commitActive.load(std::memory_order_acquire)) return fixed;
+                    if (Write16(slot + kOff_ItemVal_RefineLevel, 0))
+                    {
+                        if (fixed < 12) LOG("inventory: repaired stack type %u (junk refinement level %u -> 0)", (unsigned)tid, (unsigned)lvl);
+                        ++fixed;
+                    }
+                }
+            }
+            return fixed;
+        }
+
         void RepairUsedSlots(uintptr_t holder)
         {
             if (!HolderLooksValid(holder)) return;
@@ -3569,7 +3610,19 @@ namespace trinity::game
     {
         static std::atomic_flag busy = ATOMIC_FLAG_INIT;
         if (busy.test_and_set(std::memory_order_acquire)) return;
-        __try { InventoryTickImpl(); }
+        __try
+        {
+            InventoryTickImpl();
+            // Saves an older trainer build damaged: put the junk refinement levels right (see RepairJunkRefineLevels).
+            static ULONGLONG s_lastRepair = 0;
+            const ULONGLONG now = GetTickCount64();
+            if (now - s_lastRepair > 5000 && Player::Ready())
+            {
+                s_lastRepair = now;
+                const int n = RepairJunkRefineLevels(CurrentHolder()) + RepairJunkRefineLevels(ServerHolder());
+                if (n) LOG_OK("inventory: repaired %d stack(s) the game could not spend (junk refinement level)", n);
+            }
+        }
         __finally { busy.clear(std::memory_order_release); }
     }
     namespace
@@ -4427,9 +4480,6 @@ namespace trinity::game
                     *reinterpret_cast<int64_t*>(itemVal + kOff_InvSlot_Quantity) = qty;
                     if (def)
                     {
-                        uint16_t sub = 0;
-                        if (Read16(def + 0x218, &sub))
-                            *reinterpret_cast<uint16_t*>(itemVal + kOff_ItemVal_Subtype) = sub;
                         uint16_t maxD = 0;
                         if (Read16(def + 0x400, &maxD) && maxD > 0)
                         {
@@ -4484,12 +4534,11 @@ namespace trinity::game
                                     Write16(committedSlot + 0x40, maxD);
                                     Write16(committedSlot + 0x42, maxD);
                                 }
-                                if (def)
-                                {
-                                    uint16_t sub = 0;
-                                    if (Read16(def + 0x218, &sub))
-                                        Write16(committedSlot + kOff_ItemVal_Subtype, sub);
-                                }
+                                // +0x0A is the refinement level and part of the key the game matches a stack by
+                                // when it takes items (missions, shops). A new stack is level 0. This used to copy
+                                // the item def's +0x218, which is not a subtype on game 2.07: it left a junk level
+                                // and the game then answered "insufficient" although the stack was full.
+                                Write16(committedSlot + kOff_ItemVal_RefineLevel, 0);
                             }
                         }
                         else if (!firstErr2) firstErr2 = err2;
@@ -4552,12 +4601,7 @@ namespace trinity::game
                                         Write16(s + 0x40, maxD);
                                         Write16(s + 0x42, maxD);
                                     }
-                                    if (def)
-                                    {
-                                        uint16_t sub = 0;
-                                        if (Read16(def + 0x218, &sub))
-                                            Write16(s + kOff_ItemVal_Subtype, sub);
-                                    }
+                                    Write16(s + kOff_ItemVal_RefineLevel, 0);   // see the note at the committed slot above
 
                                     uint16_t used = 0;
                                     if (Read16(bucket + kOff_InvBucket_UsedSlots, &used))

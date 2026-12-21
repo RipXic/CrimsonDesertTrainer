@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.33 beta - 2026-12-21
+Game version 2.07.03 (build 1.0.0.4090).
+
+### Fixed
+- "Insufficient camp funds" on camp missions although the camp has plenty, and shops or the bank refusing a purchase
+  although you have the money. Items and resources added with the trainer on game 2.07 could carry a wrong
+  refinement level. The game showed them, but could not spend them. New items are added correctly now.
+- Saves that already have this problem are repaired by the trainer a few seconds after the save loads. Nothing to
+  do by hand: load the save with 1.0.33, then save the game again.
 ## 1.0.32 beta - 2026-12-21
 Game version 2.07.03 (build 1.0.0.4090).
 

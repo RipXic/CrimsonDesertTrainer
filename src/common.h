@@ -173,6 +173,7 @@ json mods_cmd_rescan(const json& a);   // MODS.RESCAN
 // ---- hardware breakpoints (bp.cpp) - "what writes/reads/executes here", no code changes
 json bp_cmd_set(const json& a);                     // {addr, kind: exec|write|rw, len, max_hits}
 json bp_cmd_hits(const json& a);
+json trace_cmd_add(const json& a); json trace_cmd_hits(const json& a); json trace_cmd_list(const json& a); json trace_cmd_set(const json& a); json trace_cmd_remove(const json& a);   // trace.cpp (dev build)
 json bp_cmd_clear(const json& a);
 void bp_install();
 
